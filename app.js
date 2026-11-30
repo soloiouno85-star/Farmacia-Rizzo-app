@@ -62,8 +62,8 @@ function setRows(rows, at) {
   const lastD = S.last ? parse(S.last) : null;
   const lastAgg = S.rows.length ? S.rows[S.rows.length - 1].agg : null;
   const hh = lastAgg ? new Date(lastAgg) : null;
-  const ora = hh ? ` · aggiornato alle ${String(hh.getHours()).padStart(2, '0')}:${String(hh.getMinutes()).padStart(2, '0')}` : '';
-  $('#upd').textContent = lastD ? `Dati fino a ${GG[lastD.getDay()]} ${lastD.getDate()} ${MESI[lastD.getMonth()]}${ora}` : 'Nessun dato';
+  const ora = hh ? `aggiornato alle ${String(hh.getHours()).padStart(2, '0')}:${String(hh.getMinutes()).padStart(2, '0')}` : '';
+  $('#upd').innerHTML = lastD ? `<b>Dati fino a ${GG[lastD.getDay()]} ${lastD.getDate()} ${MESI[lastD.getMonth()]}</b><span>${ora}</span>` : 'Nessun dato';
 }
 function sumRange(a, b) { // a,b Date inclusive
   const o = { giorni: 0 }; FIELDS.forEach((f) => { o[f] = 0; });
@@ -398,7 +398,7 @@ async function start() {
     return;
   }
   $('#login').hidden = true; $('#app').hidden = false;
-  try { await loadAll(false); } catch (e) { if (!S.rows.length) { alert('Impossibile caricare i dati: ' + e.message); return; } }
+  try { await loadAll(false); } catch (e) { if (!S.rows.length) { alert('Impossibile caricare i dati: ' + e.message); return; } updErr(e); }
   S.anchor = lastDataDate();
   render();
   S.loadedAt = Date.now();
@@ -418,8 +418,14 @@ async function autoRefresh() {
     else if (!$('#view-prod').hidden) { P.mesi = null; renderProd(); }
     else if (!$('#view-ord').hidden) renderOrd();
     else render();
-  } catch (e) { /* riprova al prossimo giro */ }
+  } catch (e) { updErr(e); }
   S.refreshing = false;
+}
+function updErr(e) {
+  const el = $('#upd'); if (!el) return;
+  const sp = document.createElement('span'); sp.className = 'upd-err';
+  sp.textContent = 'Aggiornamento non riuscito: ' + (e && e.message ? e.message : 'errore');
+  el.appendChild(sp);
 }
 
 
@@ -550,5 +556,12 @@ function bindOrd() {
   chips('#p-per', 'per', (b) => +b.dataset.p); chips('#p-grp', 'grp', (b) => b.dataset.g); chips('#p-ord', 'ord', (b) => b.dataset.o);
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // nuova versione dell'app: ricarica una volta sola appena e pronta
+  const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 bindUI(); bindOrd(); bindLogin(); start();
