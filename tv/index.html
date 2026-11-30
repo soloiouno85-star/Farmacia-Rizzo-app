@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Farmacia Rizzo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden}video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000}</style></head>
+<body><video id="v" src="presentazione.mp4" autoplay muted loop playsinline preload="auto"></video>
+<script>
+const v=document.getElementById('v');
+v.addEventListener('ended',()=>{v.currentTime=0;v.play()});
+setInterval(()=>{if(v.paused)v.play().catch(()=>{})},4000);
+document.addEventListener('click',()=>{const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen||function(){}).call(e)});
+</script></body></html>
