@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
@@ -163,6 +163,7 @@
       <input id="r-cerca" class="inp" type="search" placeholder="Cerca per nome o codice MINSAN" autocomplete="off">
       <div id="r-risultati" class="plist"></div>
       <div id="r-scelto" class="scelto" hidden>
+        <button type="button" class="scelto-x" id="r-x" aria-label="Chiudi">✕</button>
         <div class="scelto-nome" id="r-nome"></div>
         <div class="scelto-info muted small" id="r-info"></div>
         <div class="qta">
@@ -172,7 +173,10 @@
           <span class="muted small">pezzi</span>
         </div>
         <input id="r-nota" class="inp" type="text" maxlength="200" placeholder="Nota (facoltativa, es. per il sig. ...)">
-        <button class="btn primary" id="r-invia" type="button">Metti in ordine</button>
+        <div class="scelto-btns">
+          <button class="btn ghost" id="r-annulla" type="button">Annulla</button>
+          <button class="btn primary" id="r-invia" type="button">Metti in ordine</button>
+        </div>
       </div>
       <div class="login-msg" id="r-msg"></div>
     </div>
@@ -214,6 +218,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/chart.umd.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

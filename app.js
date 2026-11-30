@@ -508,6 +508,9 @@ function scegli(p) {
 }
 function bindOrd() {
   $('#r-cerca').addEventListener('input', (e) => { clearTimeout(R.t); R.t = setTimeout(() => cerca(e.target.value), 300); });
+  const chiudi = () => { $('#r-scelto').hidden = true; R.scelto = null; $('#r-nota').value = ''; $('#r-msg').textContent = 'Nessun prodotto messo in ordine.'; $('#r-msg').className = 'login-msg'; $('#r-cerca').focus(); };
+  $('#r-annulla').addEventListener('click', chiudi);
+  $('#r-x').addEventListener('click', chiudi);
   $('#r-meno').addEventListener('click', () => { R.pezzi = Math.max(1, R.pezzi - 1); $('#r-pezzi').textContent = R.pezzi; });
   $('#r-piu').addEventListener('click', () => { R.pezzi = Math.min(50, R.pezzi + 1); $('#r-pezzi').textContent = R.pezzi; });
   $('#r-invia').addEventListener('click', async () => {
