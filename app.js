@@ -399,7 +399,27 @@ async function start() {
   }
   $('#login').hidden = true; $('#app').hidden = false;
   try { await loadAll(false); } catch (e) { if (!S.rows.length) { alert('Impossibile caricare i dati: ' + e.message); return; } }
+  S.anchor = lastDataDate();
   render();
+  S.loadedAt = Date.now();
+  // aggiornamento automatico: quando l'app torna in primo piano e ogni 5 minuti mentre e aperta
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoRefresh(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) autoRefresh(); });
+  setInterval(() => { if (document.visibilityState === 'visible') autoRefresh(); }, 5 * 60 * 1000);
+}
+async function autoRefresh() {
+  if (S.refreshing || Date.now() - (S.loadedAt || 0) < 60 * 1000) return;
+  S.refreshing = true;
+  const prevLast = S.last, wasOnLast = S.anchor && S.last && iso(S.anchor) === S.last;
+  try {
+    await loadAll(true); S.loadedAt = Date.now();
+    if (wasOnLast || S.last !== prevLast) S.anchor = lastDataDate();
+    if (!$('#view-trend').hidden) renderTrend();
+    else if (!$('#view-prod').hidden) { P.mesi = null; renderProd(); }
+    else if (!$('#view-ord').hidden) renderOrd();
+    else render();
+  } catch (e) { /* riprova al prossimo giro */ }
+  S.refreshing = false;
 }
 
 
