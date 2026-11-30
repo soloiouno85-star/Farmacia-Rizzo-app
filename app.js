@@ -1,0 +1,402 @@
+'use strict';
+const SUPA_URL = 'https://melyfceznsqfshcldgxv.supabase.co';
+const SUPA_KEY = 'sb_publishable_dRBRTVJUW-1D7yPqsX0vUw_fV6iBtEn';
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const CACHE_KEY = 'fr_stat_v1';
+
+// ---------- formattazione ----------
+const grp = (n, dec) => { const neg = n < 0; const [i, d] = Math.abs(n).toFixed(dec).split('.'); return (neg ? '-' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? ',' + d : ''); };
+const nf2 = { format: (v) => grp(+v || 0, 2) };
+const nf0 = { format: (v) => grp(Math.round(+v || 0), 0) };
+const nf1 = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const eur = (v) => '€ ' + nf2.format(v || 0);
+const eur0 = (v) => '€ ' + nf0.format(v || 0);
+const int = (v) => nf0.format(v || 0);
+const pct = (v) => (isFinite(v) ? nf1.format(v) + '%' : '—');
+const div = (a, b) => (b ? a / b : 0);
+function delta(a, b) { if (!b) return null; return (a / b - 1) * 100; }
+function dHtml(d, invert) {
+  if (d === null || !isFinite(d)) return '<span class="flat">—</span>';
+  const good = invert ? d < 0 : d >= 0;
+  const cls = Math.abs(d) < 0.05 ? 'flat' : good ? 'up' : 'down';
+  return `<span class="badge ${cls}">${d >= 0 ? '+' : ''}${nf1.format(d)}%</span>`;
+}
+const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const MESI3 = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+const GG = ['dom','lun','mar','mer','gio','ven','sab'];
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+// ---------- stato ----------
+const S = { rows: [], byDate: new Map(), mode: 'giorno', cmp: 'anno', anchor: null, trendMetric: 'ricavi', charts: {} };
+const FIELDS = ['clienti','vendite','ricette','quote','ticket','libere','cassa','asl','ricavi','sconti','lordo','costo','margine','contanti','pos','bonifico','carte','carte2','assegno','credito','asl_normale','asl_esente_parz','asl_esente_tot','asl_integrativa','asl_guerra','sconti_otcsop','sconti_412','sconti_412_ric','sconti_sop','sconti_air','pz_farmaci','pz_parafarmaci','pz_otc','pz_sop','pz_omeo','val_farmaci','val_parafarmaci','val_otc','val_sop','val_omeo','costo_farmaci','costo_parafarmaci','lib_farmaci','lib_parafarmaci','lib_otc','lib_sop','dpc','servizi','sospesi'];
+
+// ---------- dati ----------
+async function loadAll(force) {
+  if (!force) {
+    try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && c.rows) setRows(c.rows, c.at); } catch (e) {}
+  }
+  const all = []; let from = 0;
+  for (;;) {
+    const { data, error } = await sb.from('stat_giorno').select('*').order('data').range(from, from + 999);
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < 1000) break;
+    from += 1000;
+  }
+  const at = new Date().toISOString();
+  setRows(all, at);
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ rows: all, at })); } catch (e) {}
+  return all.length;
+}
+function setRows(rows, at) {
+  S.rows = rows.map((r) => { const o = { data: r.data }; FIELDS.forEach((f) => { o[f] = +r[f] || 0; }); o.agg = r.aggiornato; return o; });
+  S.byDate = new Map(S.rows.map((r) => [r.data, r]));
+  S.last = S.rows.length ? S.rows[S.rows.length - 1].data : null;
+  if (!S.anchor && S.last) S.anchor = parse(S.last);
+  const lastD = S.last ? parse(S.last) : null;
+  $('#upd').textContent = lastD ? `Dati fino a ${GG[lastD.getDay()]} ${lastD.getDate()} ${MESI[lastD.getMonth()]} ${lastD.getFullYear()}` : 'Nessun dato';
+}
+function sumRange(a, b) { // a,b Date inclusive
+  const o = { giorni: 0 }; FIELDS.forEach((f) => { o[f] = 0; });
+  const A = iso(a), B = iso(b);
+  for (const r of S.rows) { if (r.data < A) continue; if (r.data > B) break; o.giorni++; FIELDS.forEach((f) => { o[f] += r[f]; }); }
+  return o;
+}
+
+// ---------- periodi ----------
+function lastDataDate() { return S.last ? parse(S.last) : new Date(); }
+function prevDataDay(d) { const s = iso(d); for (let i = S.rows.length - 1; i >= 0; i--) if (S.rows[i].data < s) return parse(S.rows[i].data); return addDays(d, -1); }
+function nextDataDay(d) { const s = iso(d); for (const r of S.rows) if (r.data > s) return parse(r.data); return null; }
+function range(mode, anchor) {
+  const L = lastDataDate();
+  let a, b;
+  if (mode === 'giorno') { a = b = anchor; }
+  else if (mode === 'settimana') { const dow = (anchor.getDay() + 6) % 7; a = addDays(anchor, -dow); b = addDays(a, 6); }
+  else if (mode === 'mese') { a = new Date(anchor.getFullYear(), anchor.getMonth(), 1); b = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0); }
+  else { a = new Date(anchor.getFullYear(), 0, 1); b = new Date(anchor.getFullYear(), 11, 31); }
+  const parziale = b > L;
+  if (parziale) b = L;
+  return { a, b, parziale };
+}
+function cmpRange(mode, r) {
+  if (S.cmp === 'anno') {
+    if (mode === 'giorno' || mode === 'settimana') return { a: addDays(r.a, -364), b: addDays(r.b, -364) };
+    const sh = (d) => new Date(d.getFullYear() - 1, d.getMonth(), Math.min(d.getDate(), new Date(d.getFullYear() - 1, d.getMonth() + 1, 0).getDate()));
+    return { a: sh(r.a), b: sh(r.b) };
+  }
+  if (mode === 'giorno') { const p = prevDataDay(r.a); return { a: p, b: p }; }
+  if (mode === 'settimana') return { a: addDays(r.a, -7), b: addDays(r.b, -7) };
+  if (mode === 'mese') {
+    const a = new Date(r.a.getFullYear(), r.a.getMonth() - 1, 1);
+    const end = new Date(a.getFullYear(), a.getMonth() + 1, 0);
+    const b = new Date(a.getFullYear(), a.getMonth(), Math.min(r.b.getDate(), end.getDate()));
+    return { a, b };
+  }
+  return { a: new Date(r.a.getFullYear() - 1, 0, 1), b: new Date(r.b.getFullYear() - 1, r.b.getMonth(), r.b.getDate()) };
+}
+function labelFor(mode, r) {
+  const a = r.a, b = r.b;
+  if (mode === 'giorno') return `${GG[a.getDay()]} ${a.getDate()} ${MESI[a.getMonth()]} ${a.getFullYear()}`;
+  if (mode === 'settimana') return `${a.getDate()} ${MESI3[a.getMonth()]} – ${b.getDate()} ${MESI3[b.getMonth()]} ${b.getFullYear()}`;
+  if (mode === 'mese') return `${MESI[a.getMonth()]} ${a.getFullYear()}${r.parziale ? ' (fino al ' + b.getDate() + ')' : ''}`;
+  return `${a.getFullYear()}${r.parziale ? ' (fino al ' + b.getDate() + ' ' + MESI3[b.getMonth()] + ')' : ''}`;
+}
+function shortLabel(r) {
+  const f = (d) => `${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`;
+  return iso(r.a) === iso(r.b) ? f(r.a) : `${f(r.a)} – ${f(r.b)}`;
+}
+function move(dir) {
+  const m = S.mode, d = S.anchor;
+  if (m === 'giorno') { const n = dir < 0 ? prevDataDay(d) : nextDataDay(d); if (n) S.anchor = n; }
+  else if (m === 'settimana') S.anchor = addDays(d, 7 * dir);
+  else if (m === 'mese') S.anchor = new Date(d.getFullYear(), d.getMonth() + dir, 1);
+  else S.anchor = new Date(d.getFullYear() + dir, 0, 1);
+  const L = lastDataDate(); if (S.anchor > L) S.anchor = L;
+  render();
+}
+
+// ---------- render statistiche ----------
+function render() {
+  if (!S.rows.length) return;
+  const r = range(S.mode, S.anchor);
+  const c = cmpRange(S.mode, r);
+  const A = sumRange(r.a, r.b), B = sumRange(c.a, c.b);
+  $('#plabel').textContent = labelFor(S.mode, r);
+  $('#next').disabled = r.b >= lastDataDate();
+  $('#cmp-label').textContent = 'Δ vs ' + shortLabel(c);
+
+  // hero
+  $('#h-ricavi').textContent = eur(A.ricavi);
+  const d = delta(A.ricavi, B.ricavi);
+  $('#h-delta').innerHTML = d === null ? 'nessun dato di confronto' : `${d >= 0 ? '▲' : '▼'} ${d >= 0 ? '+' : ''}${nf1.format(d)}% · ${eur0(B.ricavi)} ${S.cmp === 'anno' ? "l'anno scorso" : 'nel periodo prima'}`;
+  $('#h-sub').innerHTML = `<span>Lordo <b>${eur0(A.lordo)}</b></span><span>Margine <b>${eur0(A.margine)}</b> (${pct(div(A.margine, A.ricavi) * 100)})</span>${A.giorni > 1 ? `<span>${A.giorni} giorni</span>` : ''}`;
+  if (!A.giorni) $('#h-sub').innerHTML = '<span>Farmacia chiusa o nessun dato per questo periodo</span>';
+
+  // kpi
+  const k = [
+    ['Clienti', int(A.clienti), delta(A.clienti, B.clienti)],
+    ['Scontrino medio', eur(div(A.ricavi, A.clienti)), delta(div(A.ricavi, A.clienti), div(B.ricavi, B.clienti))],
+    ['Vendite', int(A.vendite), delta(A.vendite, B.vendite)],
+    ['Ricette', int(A.ricette), delta(A.ricette, B.ricette)],
+    ['Margine operativo', eur0(A.margine), delta(A.margine, B.margine)],
+    A.giorni > 1 ? ['Media al giorno', eur0(div(A.ricavi, A.giorni)), delta(div(A.ricavi, A.giorni), div(B.ricavi, B.giorni))]
+                 : ['Pezzi venduti', int(pz(A)), delta(pz(A), pz(B))],
+  ];
+  $('#kpis').innerHTML = k.map(([l, v, dd]) => `<div class="kpi"><div class="kpi-k">${l}</div><div class="kpi-v">${v}</div><div class="kpi-d">${dHtml(dd)}</div></div>`).join('');
+
+  // riepilogo stile WinFarm
+  const extra = (o) => o.dpc + o.servizi;
+  const rows = [
+    ['Quote', 'quote'], ['Ticket', 'ticket'], ['Vendite libere', 'libere'],
+    ['Cassa', 'cassa', 'tot'], ['ASL', 'asl', 'tot'], ['Extra (DPC e servizi)', extra],
+    ['Totale ricavi', 'ricavi', 'tot'], ['Totale sconti', 'sconti', null, true], ['Importo lordo', 'lordo', 'tot'],
+    ['Costo prodotti', 'costo', null, true], ['Margine operativo lordo', 'margine', 'tot'],
+  ];
+  const val = (o, f) => (typeof f === 'function' ? f(o) : o[f]);
+  let h = '<tr><th>Voce</th><th>Valore</th><th>Δ</th><th>% lordo</th></tr>';
+  rows.forEach(([l, f, cls, inv]) => {
+    const a = val(A, f), b = val(B, f);
+    h += `<tr class="${cls || ''}"><td>${l}</td><td>${eur(a)}</td><td>${dHtml(delta(a, b), inv)}</td><td>${pct(div(a, A.lordo) * 100)}</td></tr>`;
+  });
+  h += `<tr><td>M.O.L. sui ricavi</td><td>${pct(div(A.margine, A.ricavi) * 100)}</td><td class="muted small">${pct(div(B.margine, B.ricavi) * 100)}</td><td></td></tr>`;
+  h += `<tr><td>Media lorda per cliente</td><td>${eur(div(A.lordo, A.clienti))}</td><td>${dHtml(delta(div(A.lordo, A.clienti), div(B.lordo, B.clienti)))}</td><td></td></tr>`;
+  h += `<tr><td>Media lorda per vendita</td><td>${eur(div(A.lordo, A.vendite))}</td><td>${dHtml(delta(div(A.lordo, A.vendite), div(B.lordo, B.vendite)))}</td><td></td></tr>`;
+  h += `<tr><td>Media per ricetta</td><td>${eur(div(A.asl + A.ticket + A.quote, A.ricette))}</td><td>${dHtml(delta(div(A.asl + A.ticket + A.quote, A.ricette), div(B.asl + B.ticket + B.quote, B.ricette)))}</td><td></td></tr>`;
+  $('#t-riep').innerHTML = h;
+
+  // pagamenti
+  bars('#pag', [['Contanti', A.contanti, B.contanti], ['POS / carte', A.pos + A.carte + A.carte2, B.pos + B.carte + B.carte2], ['Bonifico / altro', A.bonifico, B.bonifico], ['Assegni', A.assegno, B.assegno], ['A credito', A.credito, B.credito]], A.cassa);
+  bars('#asl', [['Normale', A.asl_normale, B.asl_normale], ['Esente totale', A.asl_esente_tot, B.asl_esente_tot], ['Esente parziale', A.asl_esente_parz, B.asl_esente_parz], ['Integrativa', A.asl_integrativa, B.asl_integrativa], ['Guerra', A.asl_guerra, B.asl_guerra]], A.asl);
+
+  // pezzi
+  const P = [['Farmaci', 'pz_farmaci'], ['OTC', 'pz_otc'], ['SOP', 'pz_sop'], ['Omeopatici', 'pz_omeo'], ['Parafarmaci', 'pz_parafarmaci']];
+  const tp = pz(A);
+  h = '<tr><th>Categoria</th><th>Pezzi</th><th>Pz/cliente</th><th>Incid.</th><th>Δ</th></tr>';
+  P.forEach(([l, f]) => { h += `<tr><td>${l}</td><td>${int(A[f])}</td><td>${nf2.format(div(A[f], A.clienti))}</td><td>${pct(div(A[f], tp) * 100)}</td><td>${dHtml(delta(A[f], B[f]))}</td></tr>`; });
+  h += `<tr class="tot"><td>Totale</td><td>${int(tp)}</td><td>${nf2.format(div(tp, A.clienti))}</td><td>100%</td><td>${dHtml(delta(tp, pz(B)))}</td></tr>`;
+  $('#t-pezzi').innerHTML = h;
+
+  // categorie
+  const mg = (v, c) => (v ? pct((v - c) / v * 100) : '—');
+  h = '<tr><th>Categoria</th><th>Venduto</th><th>Costo</th><th>Margine</th><th>Δ venduto</th></tr>';
+  h += `<tr><td>Farmaci</td><td>${eur0(A.val_farmaci)}</td><td>${eur0(A.costo_farmaci)}</td><td>${mg(A.val_farmaci, A.costo_farmaci)}</td><td>${dHtml(delta(A.val_farmaci, B.val_farmaci))}</td></tr>`;
+  h += `<tr class="sub"><td>di cui vendita libera</td><td>${eur0(A.lib_farmaci)}</td><td></td><td></td><td>${dHtml(delta(A.lib_farmaci, B.lib_farmaci))}</td></tr>`;
+  h += `<tr><td>Parafarmaci</td><td>${eur0(A.val_parafarmaci)}</td><td>${eur0(A.costo_parafarmaci)}</td><td>${mg(A.val_parafarmaci, A.costo_parafarmaci)}</td><td>${dHtml(delta(A.val_parafarmaci, B.val_parafarmaci))}</td></tr>`;
+  h += `<tr class="sub"><td>OTC</td><td>${eur0(A.val_otc)}</td><td></td><td></td><td>${dHtml(delta(A.val_otc, B.val_otc))}</td></tr>`;
+  h += `<tr class="sub"><td>SOP</td><td>${eur0(A.val_sop)}</td><td></td><td></td><td>${dHtml(delta(A.val_sop, B.val_sop))}</td></tr>`;
+  if (A.val_omeo || B.val_omeo) h += `<tr class="sub"><td>Omeopatici</td><td>${eur0(A.val_omeo)}</td><td></td><td></td><td>${dHtml(delta(A.val_omeo, B.val_omeo))}</td></tr>`;
+  h += `<tr class="tot"><td>Totale</td><td>${eur0(A.val_farmaci + A.val_parafarmaci)}</td><td>${eur0(A.costo)}</td><td>${mg(A.val_farmaci + A.val_parafarmaci, A.costo)}</td><td>${dHtml(delta(A.val_farmaci + A.val_parafarmaci, B.val_farmaci + B.val_parafarmaci))}</td></tr>`;
+  $('#t-cat').innerHTML = h;
+
+  // sconti
+  const SC = [['Sconti OTC e SOP', 'sconti_otcsop'], ['Sconti SOP', 'sconti_sop'], ['Sconto AIR', 'sconti_air'], ['Sconto L. 412 (ricette)', 'sconti_412_ric'], ['Sconto L. 412', 'sconti_412']];
+  h = '<tr><th>Voce</th><th>Importo</th><th>Δ</th></tr>';
+  SC.forEach(([l, f]) => { if (A[f] || B[f]) h += `<tr><td>${l}</td><td>${eur(A[f])}</td><td>${dHtml(delta(A[f], B[f]), true)}</td></tr>`; });
+  h += `<tr class="tot"><td>Totale sconti</td><td>${eur(A.sconti)}</td><td>${dHtml(delta(A.sconti, B.sconti), true)}</td></tr>`;
+  h += `<tr><td>Sconti sul lordo</td><td>${pct(div(A.sconti, A.lordo) * 100)}</td><td class="muted small">${pct(div(B.sconti, B.lordo) * 100)}</td></tr>`;
+  $('#t-sconti').innerHTML = h;
+
+  drawPeriodChart(r);
+}
+const pz = (o) => o.pz_farmaci + o.pz_parafarmaci + o.pz_otc + o.pz_sop + o.pz_omeo;
+function bars(sel, items, tot) {
+  const it = items.filter(([, a, b]) => a || b);
+  if (!it.length || !tot) { $(sel).innerHTML = '<div class="empty">Nessun importo nel periodo.</div>'; return; }
+  $(sel).innerHTML = '<div class="bars">' + it.map(([l, a, b]) => `
+    <div class="bar-row"><span>${l} ${dHtml(delta(a, b))}</span><span class="v">${eur(a)}</span>
+    <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0, Math.min(100, a / tot * 100))}%"></div></div>
+    <span class="p">${pct(a / tot * 100)} del totale</span></div>`).join('') + '</div>';
+}
+
+// ---------- grafici ----------
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function baseOpts(fmtY) {
+  const grid = css('--line'), tick = css('--muted');
+  return {
+    responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { labels: { color: tick, boxWidth: 10, boxHeight: 10, usePointStyle: true } },
+      tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtY(c.parsed.y)}` } } },
+    scales: { x: { grid: { display: false }, ticks: { color: tick, maxRotation: 0, autoSkipPadding: 8 } },
+      y: { grid: { color: grid }, border: { display: false }, ticks: { color: tick, callback: (v) => (Math.abs(v) >= 1000 ? nf0.format(v / 1000) + 'k' : nf0.format(v)) } } },
+  };
+}
+function chart(id, cfg) { if (S.charts[id]) S.charts[id].destroy(); S.charts[id] = new Chart(document.getElementById(id), cfg); }
+function drawPeriodChart(r) {
+  const brand = css('--brand') || '#0A8F47';
+  let labels = [], cur = [], prev = [], title = '';
+  if (S.mode === 'giorno' || S.mode === 'settimana' || S.mode === 'mese') {
+    let a = r.a, b = r.b;
+    if (S.mode === 'giorno') { // ultimi 14 giorni lavorativi fino al giorno scelto
+      const s = iso(r.a); const idx = S.rows.findIndex((x) => x.data === s);
+      const sl = idx >= 0 ? S.rows.slice(Math.max(0, idx - 13), idx + 1) : [];
+      labels = sl.map((x) => { const d = parse(x.data); return `${GG[d.getDay()]} ${d.getDate()}`; });
+      cur = sl.map((x) => x.ricavi);
+      prev = sl.map((x) => { const p = S.byDate.get(iso(addDays(parse(x.data), -364))); return p ? p.ricavi : null; });
+      title = 'Ultimi 14 giorni di apertura';
+    } else {
+      for (let d = new Date(a); d <= b; d = addDays(d, 1)) {
+        const x = S.byDate.get(iso(d)); if (!x) continue;
+        labels.push(S.mode === 'settimana' ? `${GG[d.getDay()]} ${d.getDate()}` : `${d.getDate()}`);
+        cur.push(x.ricavi);
+        const p = S.byDate.get(iso(addDays(d, -364))); prev.push(p ? p.ricavi : null);
+      }
+      title = 'Ricavi giorno per giorno';
+    }
+    $('#chart-title').textContent = title;
+    const sel = S.mode === 'giorno' ? cur.length - 1 : -1;
+    chart('chart', { type: 'bar', data: { labels, datasets: [
+      { type: 'bar', label: 'Ricavi', data: cur, backgroundColor: cur.map((_, i) => (sel < 0 || i === sel ? brand : brand + '66')), borderRadius: 6, maxBarThickness: 28 },
+      { type: 'line', label: 'Anno scorso (stesso giorno sett.)', data: prev, borderColor: '#9AA5A0', backgroundColor: '#9AA5A0', borderWidth: 2, pointRadius: 0, tension: 0.3, spanGaps: true },
+    ] }, options: baseOpts(eur) });
+  } else {
+    const y = r.a.getFullYear();
+    const m = (yy) => Array.from({ length: 12 }, (_, i) => { const s = sumRange(new Date(yy, i, 1), new Date(yy, i + 1, 0)); return s.giorni ? s.ricavi : null; });
+    $('#chart-title').textContent = 'Ricavi mese per mese';
+    chart('chart', { type: 'bar', data: { labels: MESI3, datasets: [
+      { label: String(y), data: m(y), backgroundColor: brand, borderRadius: 6, maxBarThickness: 26 },
+      { label: String(y - 1), data: m(y - 1), backgroundColor: '#B9C4BE', borderRadius: 6, maxBarThickness: 26 },
+    ] }, options: baseOpts(eur0) });
+  }
+}
+
+// ---------- vista andamento ----------
+function renderTrend() {
+  if (!S.rows.length) return;
+  const L = lastDataDate();
+  const met = S.trendMetric;
+  const fmt = met === 'clienti' ? int : eur0;
+  const labels = [], cur = [], prev = [];
+  for (let i = 23; i >= 0; i--) {
+    const d = new Date(L.getFullYear(), L.getMonth() - i, 1);
+    const s = sumRange(d, new Date(d.getFullYear(), d.getMonth() + 1, 0));
+    const p = sumRange(new Date(d.getFullYear() - 1, d.getMonth(), 1), new Date(d.getFullYear() - 1, d.getMonth() + 1, 0));
+    labels.push(`${MESI3[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`);
+    cur.push(s.giorni ? s[met] : null); prev.push(p.giorni ? p[met] : null);
+  }
+  const brand = css('--brand') || '#0A8F47';
+  chart('chart-mesi', { type: 'line', data: { labels, datasets: [
+    { label: 'Ultimi 24 mesi', data: cur, borderColor: brand, backgroundColor: brand + '22', fill: true, tension: 0.35, borderWidth: 3, pointRadius: 3, pointBackgroundColor: brand },
+    { label: 'Anno prima', data: prev, borderColor: '#9AA5A0', borderDash: [5, 4], tension: 0.35, borderWidth: 2, pointRadius: 0 },
+  ] }, options: baseOpts(fmt) });
+
+  // anni
+  const anni = [...new Set(S.rows.map((r) => r.data.slice(0, 4)))].filter((y) => +y >= 2019).sort().reverse();
+  let h = '<tr><th>Anno</th><th>Ricavi</th><th>Δ stesso periodo</th><th>Clienti</th><th>Margine</th><th>M.O.L.</th></tr>';
+  anni.forEach((y) => {
+    const a = new Date(+y, 0, 1); let b = new Date(+y, 11, 31); const parz = b > L; if (parz) b = L;
+    const A = sumRange(a, b); const B = sumRange(new Date(+y - 1, 0, 1), new Date(+y - 1, b.getMonth(), b.getDate()));
+    h += `<tr><td>${y}${parz ? ' <span class="muted small">(al ' + b.getDate() + '/' + (b.getMonth() + 1) + ')</span>' : ''}</td><td>${eur0(A.ricavi)}</td><td>${dHtml(delta(A.ricavi, B.ricavi))}</td><td>${int(A.clienti)}</td><td>${eur0(A.margine)}</td><td>${pct(div(A.margine, A.ricavi) * 100)}</td></tr>`;
+  });
+  $('#t-anni').innerHTML = h;
+
+  // ultimi 13 mesi
+  h = '<tr><th>Mese</th><th>Ricavi</th><th>Δ anno</th><th>Cassa</th><th>ASL</th><th>Clienti</th><th>Scontr. medio</th><th>Margine</th><th>M.O.L.</th></tr>';
+  for (let i = 0; i < 13; i++) {
+    const d = new Date(L.getFullYear(), L.getMonth() - i, 1);
+    let e = new Date(d.getFullYear(), d.getMonth() + 1, 0); if (e > L) e = L;
+    const A = sumRange(d, e), B = sumRange(new Date(d.getFullYear() - 1, d.getMonth(), 1), new Date(d.getFullYear() - 1, d.getMonth(), e.getDate()));
+    h += `<tr><td>${MESI3[d.getMonth()]} ${d.getFullYear()}</td><td>${eur0(A.ricavi)}</td><td>${dHtml(delta(A.ricavi, B.ricavi))}</td><td>${eur0(A.cassa)}</td><td>${eur0(A.asl)}</td><td>${int(A.clienti)}</td><td>${eur(div(A.ricavi, A.clienti))}</td><td>${eur0(A.margine)}</td><td>${pct(div(A.margine, A.ricavi) * 100)}</td></tr>`;
+  }
+  $('#t-mesi').innerHTML = h;
+}
+
+// ---------- UI ----------
+function bindUI() {
+  $$('#mode button').forEach((b) => b.addEventListener('click', () => {
+    $$('#mode button').forEach((x) => x.classList.toggle('on', x === b)); S.mode = b.dataset.mode; render();
+  }));
+  $$('#cmp .chip').forEach((b) => b.addEventListener('click', () => {
+    $$('#cmp .chip').forEach((x) => x.classList.toggle('on', x === b)); S.cmp = b.dataset.cmp; render();
+  }));
+  $('#prev').addEventListener('click', () => move(-1));
+  $('#next').addEventListener('click', () => move(1));
+  $$('.view-btn').forEach((b) => b.addEventListener('click', () => {
+    $$('.view-btn').forEach((x) => x.classList.toggle('on', x === b));
+    const v = b.dataset.view; $('#view-stat').hidden = v !== 'stat'; $('#view-trend').hidden = v !== 'trend';
+    if (v === 'trend') renderTrend(); else render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }));
+  $$('#trend-metric button').forEach((b) => b.addEventListener('click', () => {
+    $$('#trend-metric button').forEach((x) => x.classList.toggle('on', x === b)); S.trendMetric = b.dataset.m; renderTrend();
+  }));
+  $('#refresh').addEventListener('click', async () => {
+    const btn = $('#refresh'); btn.classList.add('spin');
+    try { await loadAll(true); S.anchor = lastDataDate(); render(); if (!$('#view-trend').hidden) renderTrend(); } catch (e) { alert('Aggiornamento non riuscito: ' + e.message); }
+    btn.classList.remove('spin');
+  });
+  $('#logout').addEventListener('click', async () => { await sb.auth.signOut(); localStorage.removeItem(CACHE_KEY); location.reload(); });
+  // swipe sinistra/destra per cambiare periodo
+  let x0 = null;
+  $('#view-stat').addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  $('#view-stat').addEventListener('touchend', (e) => {
+    if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 80 && !e.target.closest('.tbl-wrap')) move(dx > 0 ? -1 : 1);
+  }, { passive: true });
+}
+
+// ---------- login ----------
+let signup = false;
+function loginMsg(t, cls) { const m = $('#login-msg'); m.textContent = t; m.className = 'login-msg ' + (cls || ''); }
+function bindLogin() {
+  $('#toggle-signup').addEventListener('click', () => {
+    signup = !signup;
+    $('#login-btn').textContent = signup ? 'Crea account' : 'Entra';
+    $('#login-sub').textContent = signup ? 'Scegli una password di almeno 8 caratteri.' : 'Entra con la tua email e la tua password.';
+    $('#toggle-signup').textContent = signup ? 'Hai già un account? Entra' : 'Primo accesso? Crea il tuo account';
+    $('#password').autocomplete = signup ? 'new-password' : 'current-password';
+    loginMsg('');
+  });
+  $('#forgot').addEventListener('click', async () => {
+    const email = $('#email').value.trim(); if (!email) { loginMsg('Scrivi prima la tua email.', 'err'); return; }
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL });
+    loginMsg(error ? error.message : 'Ti ho mandato una mail per reimpostare la password.', error ? 'err' : 'ok');
+  });
+  $('#login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('#email').value.trim(), password = $('#password').value;
+    $('#login-btn').disabled = true; loginMsg('Un momento…');
+    try {
+      if (signup) {
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: APP_URL } });
+        if (error) throw error;
+        if (!data.session) { loginMsg('Account creato. Apri la mail di conferma che ti è arrivata, poi torna qui ed entra.', 'ok'); return; }
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      }
+      await start();
+    } catch (err) {
+      const t = /Invalid login/i.test(err.message) ? 'Email o password non corrette.' : /confirm/i.test(err.message) ? 'Devi prima confermare la mail che ti è arrivata.' : err.message;
+      loginMsg(t, 'err');
+    } finally { $('#login-btn').disabled = false; }
+  });
+  sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') { const p = prompt('Scrivi la nuova password (almeno 8 caratteri):'); if (p) sb.auth.updateUser({ password: p }).then(({ error }) => alert(error ? error.message : 'Password aggiornata.')); } });
+}
+
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  $('#splash').hidden = true;
+  if (!session) { $('#login').hidden = false; $('#app').hidden = true; return; }
+  const { data: ok } = await sb.from('utenti_autorizzati').select('email').limit(1);
+  if (!ok || !ok.length) {
+    $('#login').hidden = false; $('#app').hidden = true;
+    loginMsg(`Account ${session.user.email} non ancora abilitato. Chiedi a Claude di abilitarlo, poi riapri l'app.`, 'err');
+    $('#login-form').hidden = true;
+    $('#toggle-signup').textContent = 'Esci e usa un altro account';
+    $('#toggle-signup').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    return;
+  }
+  $('#login').hidden = true; $('#app').hidden = false;
+  try { await loadAll(false); } catch (e) { if (!S.rows.length) { alert('Impossibile caricare i dati: ' + e.message); return; } }
+  render();
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+bindUI(); bindLogin(); start();

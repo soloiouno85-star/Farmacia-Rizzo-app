@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Farmacia Rizzo</title>
+<meta name="theme-color" content="#0A8F47">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
+
+<!-- LOGIN -->
+<section id="login" class="login" hidden>
+  <div class="login-card">
+    <img class="login-logo" src="icons/logo.png" alt="Farmacia Rizzo">
+    <h1>Statistiche della farmacia</h1>
+    <p class="muted" id="login-sub">Entra con la tua email e la tua password.</p>
+    <form id="login-form" autocomplete="on">
+      <label>Email<input id="email" type="email" autocomplete="username" required></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button class="btn primary" id="login-btn" type="submit">Entra</button>
+    </form>
+    <p class="login-msg" id="login-msg" role="status"></p>
+    <div class="login-links">
+      <button class="link" id="toggle-signup" type="button">Primo accesso? Crea il tuo account</button>
+      <button class="link" id="forgot" type="button">Password dimenticata</button>
+    </div>
+  </div>
+</section>
+
+<!-- APP -->
+<main id="app" class="app" hidden>
+  <header class="topbar">
+    <img class="top-logo" src="icons/logo.png" alt="Farmacia Rizzo">
+    <div class="top-info">
+      <div class="top-upd" id="upd">—</div>
+    </div>
+    <button class="icon-btn" id="refresh" aria-label="Aggiorna" title="Aggiorna">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+    </button>
+    <button class="icon-btn" id="logout" aria-label="Esci" title="Esci">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M10 17v-3H3v-4h7V7l5 5-5 5zm9-14H12v2h7v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg>
+    </button>
+  </header>
+
+  <nav class="views" role="tablist">
+    <button class="view-btn on" data-view="stat" role="tab">Statistiche</button>
+    <button class="view-btn" data-view="trend" role="tab">Andamento</button>
+  </nav>
+
+  <!-- VISTA STATISTICHE -->
+  <section id="view-stat">
+    <div class="controls">
+      <div class="seg" id="mode">
+        <button data-mode="giorno" class="on">Giorno</button>
+        <button data-mode="settimana">Sett.</button>
+        <button data-mode="mese">Mese</button>
+        <button data-mode="anno">Anno</button>
+      </div>
+      <div class="period">
+        <button class="nav-btn" id="prev" aria-label="Precedente">‹</button>
+        <div class="period-label" id="plabel">—</div>
+        <button class="nav-btn" id="next" aria-label="Successivo">›</button>
+      </div>
+      <div class="cmp" id="cmp">
+        <span class="muted">Confronta con</span>
+        <button data-cmp="anno" class="chip on">anno scorso</button>
+        <button data-cmp="prec" class="chip">periodo prima</button>
+      </div>
+    </div>
+
+    <div class="hero card">
+      <div class="hero-k">Totale ricavi</div>
+      <div class="hero-v" id="h-ricavi">—</div>
+      <div class="hero-d" id="h-delta"></div>
+      <div class="hero-sub" id="h-sub"></div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="card">
+      <div class="card-h"><h2 id="chart-title">Andamento</h2></div>
+      <div class="chart-box"><canvas id="chart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Riepilogo</h2><span class="muted small" id="cmp-label"></span></div>
+      <table class="tbl" id="t-riep"></table>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h"><h2>Incassi per pagamento</h2></div>
+        <div id="pag"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Ricette ASL</h2></div>
+        <div id="asl"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Pezzi venduti</h2></div>
+      <table class="tbl" id="t-pezzi"></table>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Valore e margine per categoria</h2></div>
+      <table class="tbl" id="t-cat"></table>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>Sconti</h2></div>
+      <table class="tbl" id="t-sconti"></table>
+    </div>
+  </section>
+
+  <!-- VISTA ANDAMENTO -->
+  <section id="view-trend" hidden>
+    <div class="card">
+      <div class="card-h"><h2>Ricavi mese per mese</h2>
+        <div class="seg small" id="trend-metric">
+          <button data-m="ricavi" class="on">Ricavi</button>
+          <button data-m="margine">Margine</button>
+          <button data-m="clienti">Clienti</button>
+        </div>
+      </div>
+      <div class="chart-box tall"><canvas id="chart-mesi"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Anno per anno</h2></div>
+      <table class="tbl" id="t-anni"></table>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Ultimi 13 mesi</h2></div>
+      <div class="tbl-wrap"><table class="tbl" id="t-mesi"></table></div>
+    </div>
+  </section>
+
+  <footer class="foot muted small">Dati da WinFarm · Statistiche di Vendita. Aggiornati ogni sera.</footer>
+</main>
+
+<script src="vendor/supabase.js"></script>
+<script src="vendor/chart.umd.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
