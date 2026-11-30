@@ -162,15 +162,15 @@ function render() {
     ['Costo prodotti', 'costo', null, true], ['Margine operativo lordo', 'margine', 'tot'],
   ];
   const val = (o, f) => (typeof f === 'function' ? f(o) : o[f]);
-  let h = '<tr><th>Voce</th><th>Valore</th><th>Δ</th><th>% lordo</th></tr>';
-  rows.forEach(([l, f, cls, inv]) => {
-    const a = val(A, f), b = val(B, f);
-    h += `<tr class="${cls || ''}"><td>${l}</td><td>${eur(a)}</td><td>${dHtml(delta(a, b), inv)}</td><td>${pct(div(a, A.lordo) * 100)}</td></tr>`;
+  let h = '<tr><th>Voce</th><th>Valore</th><th>% lordo</th></tr>';
+  rows.forEach(([l, f, cls]) => {
+    const a = val(A, f);
+    h += `<tr class="${cls || ''}"><td>${l}</td><td>${eur(a)}</td><td>${pct(div(a, A.lordo) * 100)}</td></tr>`;
   });
-  h += `<tr><td>M.O.L. sui ricavi</td><td>${pct(div(A.margine, A.ricavi) * 100)}</td><td class="muted small">${pct(div(B.margine, B.ricavi) * 100)}</td><td></td></tr>`;
-  h += `<tr><td>Media lorda per cliente</td><td>${eur(div(A.lordo, A.clienti))}</td><td>${dHtml(delta(div(A.lordo, A.clienti), div(B.lordo, B.clienti)))}</td><td></td></tr>`;
-  h += `<tr><td>Media lorda per vendita</td><td>${eur(div(A.lordo, A.vendite))}</td><td>${dHtml(delta(div(A.lordo, A.vendite), div(B.lordo, B.vendite)))}</td><td></td></tr>`;
-  h += `<tr><td>Media per ricetta</td><td>${eur(div(A.asl + A.ticket + A.quote, A.ricette))}</td><td>${dHtml(delta(div(A.asl + A.ticket + A.quote, A.ricette), div(B.asl + B.ticket + B.quote, B.ricette)))}</td><td></td></tr>`;
+  h += `<tr><td>M.O.L. sui ricavi</td><td>${pct(div(A.margine, A.ricavi) * 100)}</td><td></td></tr>`;
+  h += `<tr><td>Media lorda per cliente</td><td>${eur(div(A.lordo, A.clienti))}</td><td></td></tr>`;
+  h += `<tr><td>Media lorda per vendita</td><td>${eur(div(A.lordo, A.vendite))}</td><td></td></tr>`;
+  h += `<tr><td>Media per ricetta</td><td>${eur(div(A.asl + A.ticket + A.quote, A.ricette))}</td><td></td></tr>`;
   $('#t-riep').innerHTML = h;
 
   // pagamenti
