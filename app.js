@@ -134,7 +134,7 @@ function render() {
   const r = range(S.mode, S.anchor);
   const c = cmpRange(S.mode, r);
   const A = sumRange(r.a, r.b), B = sumRange(c.a, c.b);
-  $('#plabel').textContent = labelFor(S.mode, r);
+  { const l = labelFor(S.mode, r); $('#plabel').textContent = l.charAt(0).toUpperCase() + l.slice(1); }
   $('#next').disabled = r.b >= lastDataDate();
   $('#cmp-label').textContent = 'Δ vs ' + shortLabel(c);
 

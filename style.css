@@ -104,7 +104,7 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 .nav-btn{width:40px;height:40px;border-radius:10px;border:0;background:transparent;font-size:24px;line-height:1;color:var(--ink-2);display:grid;place-items:center;transition:background .15s}
 .nav-btn:hover{background:var(--line-2)}
 .nav-btn:disabled{opacity:.3}
-.period-label{flex:1;text-align:center;font-weight:700;font-size:16px;letter-spacing:-.01em;text-transform:capitalize}
+.period-label{flex:1;text-align:center;font-weight:700;font-size:16px;letter-spacing:-.01em}
 .cmp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
 .cmp .muted{margin-right:2px}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:500;color:var(--ink-2);transition:all .15s}
@@ -274,3 +274,17 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
   .top-upd span::before{content:"· "}
 }
 @media (max-width:360px){ .top-logo{height:36px} }
+
+/* ---------- tabelle intere sullo schermo del telefono (v17) ---------- */
+@media (max-width:520px){
+  .tbl{font-size:12.5px}
+  .tbl th{font-size:9.5px;letter-spacing:.02em;padding:7px 3px}
+  .tbl td{padding:9px 3px}
+  .tbl th:first-child,.tbl td:first-child{padding-left:2px}
+  .tbl tr.tot td:first-child{padding-left:6px}.tbl tr.tot td:last-child{padding-right:4px}
+  .tbl tr.sub td{font-size:12px}
+  .tbl tr.sub td:first-child{padding-left:10px}
+  .tbl .badge{font-size:10.5px;padding:1px 5px}
+  .tbl .badge::before{display:none}
+  .tbl td:first-child{white-space:normal;line-height:1.25;min-width:64px}
+}
