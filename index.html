@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
@@ -132,9 +132,11 @@
       </div>
       <div class="cmp" id="p-grp">
         <button data-g="" class="chip on">Tutti</button>
-        <button data-g="Farmaci fascia A" class="chip">Farmaci fascia A</button>
-        <button data-g="Integratori e dietetici" class="chip">Integratori</button>
+        <button data-g="Farmaci fascia A" class="chip">Fascia A</button>
+        <button data-g="Farmaci classe C" class="chip">Classe C</button>
         <button data-g="OTC e SOP" class="chip">OTC e SOP</button>
+        <button data-g="Integratori e dietetici" class="chip">Integratori</button>
+        <button data-g="Parafarmacia" class="chip">Parafarmacia</button>
       </div>
       <div class="cmp" id="p-ord">
         <span class="muted">Ordina per</span>
@@ -150,7 +152,7 @@
       <div class="card-h"><h2>In calo rispetto all'anno scorso</h2></div>
       <div id="p-calo" class="plist"></div>
     </div>
-    <p class="muted small" style="padding:0 4px">Per ora: farmaci di fascia A, integratori/dietetici e OTC/SOP. Classe C e parafarmacia in arrivo.</p>
+    <p class="muted small" style="padding:0 4px">Parafarmacia: cosmetici, dispositivi, infanzia e tutto ciò che non è farmaco (gli integratori hanno un filtro a parte). Stupefacenti esclusi.</p>
   </section>
 
   <!-- VISTA ORDINI -->
@@ -212,6 +214,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/chart.umd.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
