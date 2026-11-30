@@ -230,6 +230,7 @@ function baseOpts(fmtY) {
       y: { grid: { color: grid }, border: { display: false }, ticks: { color: tick, callback: (v) => (Math.abs(v) >= 1000 ? nf0.format(v / 1000) + 'k' : nf0.format(v)) } } },
   };
 }
+if (window.Chart) { Chart.defaults.font.family = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; Chart.defaults.font.size = 11; Chart.defaults.plugins.tooltip.padding = 10; Chart.defaults.plugins.tooltip.cornerRadius = 10; Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(15,26,20,.92)'; }
 function chart(id, cfg) { if (S.charts[id]) S.charts[id].destroy(); S.charts[id] = new Chart(document.getElementById(id), cfg); }
 function drawPeriodChart(r) {
   const brand = css('--brand') || '#0A8F47';
@@ -255,7 +256,7 @@ function drawPeriodChart(r) {
     $('#chart-title').textContent = title;
     const sel = S.mode === 'giorno' ? cur.length - 1 : -1;
     chart('chart', { type: 'bar', data: { labels, datasets: [
-      { type: 'bar', label: 'Ricavi', data: cur, backgroundColor: cur.map((_, i) => (sel < 0 || i === sel ? brand : brand + '66')), borderRadius: 6, maxBarThickness: 28 },
+      { type: 'bar', label: 'Ricavi', data: cur, backgroundColor: cur.map((_, i) => (sel < 0 || i === sel ? brand : brand + '66')), borderRadius: 8, borderSkipped: false, maxBarThickness: 28 },
       { type: 'line', label: 'Anno scorso (stesso giorno sett.)', data: prev, borderColor: '#9AA5A0', backgroundColor: '#9AA5A0', borderWidth: 2, pointRadius: 0, tension: 0.3, spanGaps: true },
     ] }, options: baseOpts(eur) });
   } else {
@@ -263,8 +264,8 @@ function drawPeriodChart(r) {
     const m = (yy) => Array.from({ length: 12 }, (_, i) => { const s = sumRange(new Date(yy, i, 1), new Date(yy, i + 1, 0)); return s.giorni ? s.ricavi : null; });
     $('#chart-title').textContent = 'Ricavi mese per mese';
     chart('chart', { type: 'bar', data: { labels: MESI3, datasets: [
-      { label: String(y), data: m(y), backgroundColor: brand, borderRadius: 6, maxBarThickness: 26 },
-      { label: String(y - 1), data: m(y - 1), backgroundColor: '#B9C4BE', borderRadius: 6, maxBarThickness: 26 },
+      { label: String(y), data: m(y), backgroundColor: brand, borderRadius: 8, borderSkipped: false, maxBarThickness: 26 },
+      { label: String(y - 1), data: m(y - 1), backgroundColor: '#B9C4BE', borderRadius: 8, borderSkipped: false, maxBarThickness: 26 },
     ] }, options: baseOpts(eur0) });
   }
 }
