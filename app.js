@@ -60,10 +60,14 @@ function setRows(rows, at) {
   S.last = S.rows.length ? S.rows[S.rows.length - 1].data : null;
   if (!S.anchor && S.last) S.anchor = parse(S.last);
   const lastD = S.last ? parse(S.last) : null;
-  const lastAgg = S.rows.length ? S.rows[S.rows.length - 1].agg : null;
+  const lastAgg = S.rows.reduce((m, r) => (r.agg && (!m || new Date(r.agg) > new Date(m)) ? r.agg : m), null);
   const hh = lastAgg ? new Date(lastAgg) : null;
-  const ora = hh ? `agg. alle ${String(hh.getHours()).padStart(2, '0')}:${String(hh.getMinutes()).padStart(2, '0')}` : '';
-  $('#upd').innerHTML = lastD ? `<b>Dati al ${GG[lastD.getDay()]} ${lastD.getDate()} ${MESI3[lastD.getMonth()]}</b><span>${ora}</span>` : 'Nessun dato';
+  const hm = hh ? `${String(hh.getHours()).padStart(2, '0')}:${String(hh.getMinutes()).padStart(2, '0')}` : '';
+  const oggi = new Date(); const ieri = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - 1);
+  const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const quando = hh ? (same(hh, oggi) ? `oggi ${hm}` : same(hh, ieri) ? `ieri ${hm}` : `${hh.getDate()} ${MESI3[hh.getMonth()]} ${hm}`) : '';
+  const dati = lastD ? `dati al ${GG[lastD.getDay()]} ${lastD.getDate()} ${MESI3[lastD.getMonth()]}` : '';
+  $('#upd').innerHTML = lastD ? (hh ? `<b>Aggiornato ${quando}</b><span>${dati}</span>` : `<b>${dati.charAt(0).toUpperCase() + dati.slice(1)}</b>`) : 'Nessun dato';
 }
 function sumRange(a, b) { // a,b Date inclusive
   const o = { giorni: 0 }; FIELDS.forEach((f) => { o[f] = 0; });
