@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
@@ -88,6 +88,13 @@
     </div>
 
     <div class="kpis" id="kpis"></div>
+
+    <div class="card" id="scad-card">
+      <div class="card-h"><h2>Pagamenti fornitori</h2>
+        <div class="period mini"><button class="nav-btn" id="s-prev" aria-label="Mese prima">‹</button><div class="period-label" id="s-label">—</div><button class="nav-btn" id="s-next" aria-label="Mese dopo">›</button></div>
+      </div>
+      <div id="scad"><div class="empty">Caricamento…</div></div>
+    </div>
 
     <div class="card">
       <div class="card-h"><h2 id="chart-title">Andamento</h2></div>
@@ -223,6 +230,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/chart.umd.js"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

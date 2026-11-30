@@ -316,6 +316,60 @@ function renderTrend() {
 }
 
 // ---------- UI ----------
+// ---------- pagamenti fornitori (scadenziario WinFarm) ----------
+const SC = { rows: null, at: 0, mese: null, open: false };
+async function loadScad(force) {
+  if (!force && SC.rows && Date.now() - SC.at < 5 * 60 * 1000) return;
+  const da = new Date(); da.setMonth(da.getMonth() - 3, 1);
+  const out = []; let from = 0;
+  for (;;) {
+    const { data, error } = await sb.from('scadenze').select('fornitore,tipo_doc,num_doc,scadenza,importo,pagato,modo,caricato').gte('scadenza', iso(da)).order('scadenza').range(from, from + 999);
+    if (error) throw error;
+    out.push(...data); if (data.length < 1000) break; from += 1000;
+  }
+  SC.rows = out; SC.at = Date.now();
+}
+async function renderScad(force) {
+  const box = $('#scad'); if (!box) return;
+  if (!SC.mese) { const t = new Date(); SC.mese = new Date(t.getFullYear(), t.getMonth(), 1); }
+  try { await loadScad(force); } catch (e) { box.innerHTML = '<div class="empty">Scadenze non disponibili.</div>'; return; }
+  const m = SC.mese, y = m.getFullYear(), mo = m.getMonth();
+  $('#s-label').textContent = MESI[mo] + ' ' + y;
+  if (!SC.rows.length) { box.innerHTML = '<div class="empty">Lo scadenziario non è ancora stato caricato.</div>'; return; }
+  const key = (s) => s.slice(0, 7), mk = `${y}-${String(mo + 1).padStart(2, '0')}`;
+  const R = SC.rows.filter((r) => key(r.scadenza) === mk);
+  const oggi = iso(new Date());
+  const tot = R.reduce((s, r) => s + +r.importo, 0);
+  const pag = R.filter((r) => r.pagato).reduce((s, r) => s + +r.importo, 0);
+  const scad = R.filter((r) => !r.pagato && r.scadenza < oggi).reduce((s, r) => s + +r.importo, 0);
+  const dap = tot - pag;
+  const inc = sumRange(new Date(y, mo, 1), new Date(y, mo + 1, 0));
+  const forn = new Map();
+  R.forEach((r) => { const f = forn.get(r.fornitore) || { tot: 0, date: new Set(), aperto: 0 }; f.tot += +r.importo; if (!r.pagato) f.aperto += +r.importo; f.date.add(r.scadenza); forn.set(r.fornitore, f); });
+  const fl = [...forn.entries()].sort((a, b) => b[1].tot - a[1].tot);
+  const gg = (s) => { const d = parse(s); return `${d.getDate()} ${MESI3[d.getMonth()]}`; };
+  // prossimi mesi
+  const next = [1, 2, 3].map((k) => { const d = new Date(y, mo + k, 1); const kk = iso(d).slice(0, 7); return { l: MESI3[d.getMonth()], v: SC.rows.filter((r) => key(r.scadenza) === kk).reduce((s, r) => s + +r.importo, 0) }; });
+  const maxN = Math.max(...next.map((n) => n.v), 1);
+  let h = `<div class="kpi-k">Totale scadenze del mese</div><div class="scad-tot">${eur(tot)}</div>`;
+  h += `<div class="riep-grid"><div><b class="down">${eur0(dap)}</b><span class="muted small">da pagare</span></div><div><b>${eur0(pag)}</b><span class="muted small">già pagato</span></div><div><b>${inc.giorni ? eur0(inc.ricavi) : '—'}</b><span class="muted small">incassi del mese</span></div></div>`;
+  if (scad > 0.005) h += `<p class="small scad-warn">⚠ ${eur(scad)} scaduti e non segnati come pagati: controlla se le RiBa sono già uscite.</p>`;
+  if (fl.length) {
+    const vis = SC.open ? fl : fl.slice(0, 6);
+    h += '<h3 class="small muted">PER FORNITORE</h3>' + vis.map(([n, f]) => `<div class="pitem"><div class="pname" style="grid-column:1/3">${esc(n)}</div><div class="pval">${eur(f.tot)}</div><div class="psub" style="grid-column:1/3">${[...f.date].sort().map(gg).join(' · ')}</div><div class="psub2 ${f.aperto > 0.005 ? '' : 'up'}">${f.aperto > 0.005 ? 'da pagare' : 'pagato'}</div></div>`).join('');
+    if (fl.length > 6) h += `<button class="link" id="s-more">${SC.open ? 'Mostra meno' : `Mostra tutti (${fl.length})`}</button>`;
+  } else h += '<div class="empty">Nessuna scadenza in questo mese.</div>';
+  h += '<h3 class="small muted">MESI SUCCESSIVI</h3><div class="bars">' + next.map((n) => `<div class="bar-row"><span>${n.l}</span><span class="v">${eur0(n.v)}</span><div class="bar-track"><div class="bar-fill" style="width:${(n.v / maxN) * 100}%"></div></div></div>`).join('') + '</div>';
+  h += '<p class="muted small">Le fatture dei mesi prossimi arrivano man mano: le cifre future cresceranno.';
+  const car = SC.rows.reduce((m2, r) => (r.caricato > m2 ? r.caricato : m2), '');
+  if (car) { const c = new Date(car); h += ` Scadenziario letto il ${c.getDate()} ${MESI3[c.getMonth()]} alle ${String(c.getHours()).padStart(2, '0')}:${String(c.getMinutes()).padStart(2, '0')}.`; }
+  box.innerHTML = h + '</p>';
+  const more = $('#s-more'); if (more) more.onclick = () => { SC.open = !SC.open; renderScad(); };
+}
+function bindScad() {
+  $('#s-prev').addEventListener('click', () => { SC.mese = new Date(SC.mese.getFullYear(), SC.mese.getMonth() - 1, 1); SC.open = false; renderScad(); });
+  $('#s-next').addEventListener('click', () => { SC.mese = new Date(SC.mese.getFullYear(), SC.mese.getMonth() + 1, 1); SC.open = false; renderScad(); });
+}
 function bindUI() {
   $$('#mode button').forEach((b) => b.addEventListener('click', () => {
     $$('#mode button').forEach((x) => x.classList.toggle('on', x === b)); S.mode = b.dataset.mode; render();
@@ -323,6 +377,7 @@ function bindUI() {
   $$('#cmp .chip').forEach((b) => b.addEventListener('click', () => {
     $$('#cmp .chip').forEach((x) => x.classList.toggle('on', x === b)); S.cmp = b.dataset.cmp; render();
   }));
+  bindScad();
   $('#prev').addEventListener('click', () => move(-1));
   $('#next').addEventListener('click', () => move(1));
   $$('.view-btn').forEach((b) => b.addEventListener('click', () => {
@@ -406,6 +461,7 @@ async function start() {
   try { await loadAll(false); } catch (e) { if (!S.rows.length) { alert('Impossibile caricare i dati: ' + e.message); return; } updErr(e); }
   S.anchor = lastDataDate();
   render();
+  renderScad();
   S.loadedAt = Date.now();
   // aggiornamento automatico: quando l'app torna in primo piano e ogni 5 minuti mentre e aperta
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoRefresh(); });
@@ -422,7 +478,7 @@ async function autoRefresh() {
     if (!$('#view-trend').hidden) renderTrend();
     else if (!$('#view-prod').hidden) { P.mesi = null; renderProd(); }
     else if (!$('#view-ord').hidden) renderOrd();
-    else render();
+    else { render(); renderScad(true); }
   } catch (e) { updErr(e); }
   S.refreshing = false;
 }
