@@ -62,8 +62,8 @@ function setRows(rows, at) {
   const lastD = S.last ? parse(S.last) : null;
   const lastAgg = S.rows.length ? S.rows[S.rows.length - 1].agg : null;
   const hh = lastAgg ? new Date(lastAgg) : null;
-  const ora = hh ? `aggiornato alle ${String(hh.getHours()).padStart(2, '0')}:${String(hh.getMinutes()).padStart(2, '0')}` : '';
-  $('#upd').innerHTML = lastD ? `<b>Dati fino a ${GG[lastD.getDay()]} ${lastD.getDate()} ${MESI[lastD.getMonth()]}</b><span>${ora}</span>` : 'Nessun dato';
+  const ora = hh ? `agg. alle ${String(hh.getHours()).padStart(2, '0')}:${String(hh.getMinutes()).padStart(2, '0')}` : '';
+  $('#upd').innerHTML = lastD ? `<b>Dati al ${GG[lastD.getDay()]} ${lastD.getDate()} ${MESI3[lastD.getMonth()]}</b><span>${ora}</span>` : 'Nessun dato';
 }
 function sumRange(a, b) { // a,b Date inclusive
   const o = { giorni: 0 }; FIELDS.forEach((f) => { o[f] = 0; });
