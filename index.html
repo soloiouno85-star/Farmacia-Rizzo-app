@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
@@ -49,7 +49,9 @@
   </header>
 
   <nav class="views" role="tablist">
-    <button class="view-btn on" data-view="stat" role="tab">Statistiche</button>
+    <button class="view-btn on" data-view="stat" role="tab">Incassi</button>
+    <button class="view-btn" data-view="prod" role="tab">Prodotti</button>
+    <button class="view-btn" data-view="ord" role="tab">Ordini</button>
     <button class="view-btn" data-view="trend" role="tab">Andamento</button>
   </nav>
 
@@ -120,6 +122,69 @@
     </div>
   </section>
 
+  <!-- VISTA PRODOTTI -->
+  <section id="view-prod" hidden>
+    <div class="controls">
+      <div class="seg" id="p-per">
+        <button data-p="1" class="on">Ultimo mese</button>
+        <button data-p="3">3 mesi</button>
+        <button data-p="12">12 mesi</button>
+      </div>
+      <div class="cmp" id="p-grp">
+        <button data-g="" class="chip on">Tutti</button>
+        <button data-g="Farmaci fascia A" class="chip">Farmaci fascia A</button>
+        <button data-g="Integratori e dietetici" class="chip">Integratori</button>
+        <button data-g="OTC e SOP" class="chip">OTC e SOP</button>
+      </div>
+      <div class="cmp" id="p-ord">
+        <span class="muted">Ordina per</span>
+        <button data-o="importo" class="chip on">incasso</button>
+        <button data-o="pezzi" class="chip">pezzi</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>I più venduti</h2><span class="muted small" id="p-label"></span></div>
+      <div id="p-top" class="plist"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>In calo rispetto all'anno scorso</h2></div>
+      <div id="p-calo" class="plist"></div>
+    </div>
+    <p class="muted small" style="padding:0 4px">Per ora: farmaci di fascia A, integratori/dietetici e OTC/SOP. Classe C e parafarmacia in arrivo.</p>
+  </section>
+
+  <!-- VISTA ORDINI -->
+  <section id="view-ord" hidden>
+    <div class="card">
+      <div class="card-h"><h2>Richiedi un prodotto</h2></div>
+      <p class="muted small" style="margin:0 0 10px">Lo metto in prenotazione nel prossimo ordine (12:00 o 19:00). L'invio dell'ordine resta a voi.</p>
+      <input id="r-cerca" class="inp" type="search" placeholder="Cerca per nome o codice MINSAN" autocomplete="off">
+      <div id="r-risultati" class="plist"></div>
+      <div id="r-scelto" class="scelto" hidden>
+        <div class="scelto-nome" id="r-nome"></div>
+        <div class="scelto-info muted small" id="r-info"></div>
+        <div class="qta">
+          <button type="button" class="nav-btn" id="r-meno">−</button>
+          <span id="r-pezzi">1</span>
+          <button type="button" class="nav-btn" id="r-piu">+</button>
+          <span class="muted small">pezzi</span>
+        </div>
+        <input id="r-nota" class="inp" type="text" maxlength="200" placeholder="Nota (facoltativa, es. per il sig. ...)">
+        <button class="btn primary" id="r-invia" type="button">Metti in ordine</button>
+      </div>
+      <div class="login-msg" id="r-msg"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Le richieste</h2></div>
+      <div id="r-lista" class="plist"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2 id="o-titolo">Ultimo controllo dell'ordine</h2><span class="muted small" id="o-quando"></span></div>
+      <div id="o-riep"></div>
+      <div id="o-lista" class="plist"></div>
+    </div>
+  </section>
+
   <!-- VISTA ANDAMENTO -->
   <section id="view-trend" hidden>
     <div class="card">
@@ -147,6 +212,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/chart.umd.js"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

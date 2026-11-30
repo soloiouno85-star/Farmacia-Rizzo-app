@@ -319,8 +319,9 @@ function bindUI() {
   $('#next').addEventListener('click', () => move(1));
   $$('.view-btn').forEach((b) => b.addEventListener('click', () => {
     $$('.view-btn').forEach((x) => x.classList.toggle('on', x === b));
-    const v = b.dataset.view; $('#view-stat').hidden = v !== 'stat'; $('#view-trend').hidden = v !== 'trend';
-    if (v === 'trend') renderTrend(); else render();
+    const v = b.dataset.view;
+    ['stat', 'prod', 'ord', 'trend'].forEach((x) => { $('#view-' + x).hidden = v !== x; });
+    if (v === 'trend') renderTrend(); else if (v === 'prod') renderProd(); else if (v === 'ord') renderOrd(); else render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }));
   $$('#trend-metric button').forEach((b) => b.addEventListener('click', () => {
@@ -398,5 +399,130 @@ async function start() {
   render();
 }
 
+
+// ---------- prodotti ----------
+const P = { per: 1, grp: '', ord: 'importo', mesi: null };
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const meseLbl = (m) => { const [y, mm] = m.split('-'); return `${MESI3[+mm - 1]} ${y.slice(2)}`; };
+const shiftM = (m, n) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+async function mesiDisponibili() {
+  if (P.mesi) return P.mesi;
+  const { data, error } = await sb.rpc('mesi_vendite'); if (error) throw error;
+  P.mesi = data.map((r) => r.mese); return P.mesi;
+}
+function periodi(mesi) {
+  const a = mesi[mesi.length - 1], da = shiftM(a, -(P.per - 1));
+  const has = (x, y) => { for (let m = x; m <= y; m = shiftM(m, 1)) if (!mesi.includes(m)) return false; return true; };
+  let pda = shiftM(da, -12), pa = shiftM(a, -12), tipo = "l'anno scorso";
+  if (!has(pda, pa)) { pda = shiftM(da, -P.per); pa = shiftM(a, -P.per); tipo = 'il periodo prima'; if (!has(pda, pa)) { pda = pa = '0000-00'; tipo = ''; } }
+  return { da, a, pda, pa, tipo };
+}
+function pRow(i, r, extra) {
+  return `<div class="pitem"><div class="prank">${i}</div><div class="pname">${esc(r.descrizione)}</div><div class="pval">${extra.v}</div>
+    <div class="psub">${extra.s}</div><div class="psub2">${extra.d}</div></div>`;
+}
+async function renderProd() {
+  $('#p-top').innerHTML = '<div class="empty">Caricamento…</div>';
+  try {
+    const mesi = await mesiDisponibili();
+    if (!mesi.length) { $('#p-top').innerHTML = '<div class="empty">Nessun dato di vendita.</div>'; return; }
+    const pr = periodi(mesi);
+    $('#p-label').textContent = (pr.da === pr.a ? meseLbl(pr.a) : `${meseLbl(pr.da)} – ${meseLbl(pr.a)}`) + (pr.tipo ? ` · Δ vs ${pr.tipo}` : '');
+    const g = P.grp || null;
+    const [top, calo] = await Promise.all([
+      sb.rpc('top_vendite', { p_da: pr.da, p_a: pr.a, p_prev_da: pr.pda, p_prev_a: pr.pa, p_gruppo: g, p_ordina: P.ord, p_limit: 40 }),
+      sb.rpc('in_calo', { p_da: pr.da, p_a: pr.a, p_prev_da: pr.pda, p_prev_a: pr.pa, p_gruppo: g, p_limit: 15 }),
+    ]);
+    if (top.error) throw top.error;
+    $('#p-top').innerHTML = top.data.map((r, i) => pRow(i + 1, r, {
+      v: P.ord === 'pezzi' ? int(r.pezzi) + ' pz' : eur0(r.importo),
+      s: `${P.ord === 'pezzi' ? eur0(r.importo) : int(r.pezzi) + ' pz'} · giac. ${r.giacenza ?? '—'}${r.margine_pct ? ' · marg. ' + pct(+r.margine_pct) : ''}${!P.grp ? ' · ' + esc(r.gruppo) : ''}`,
+      d: pr.tipo ? dHtml(delta(+(P.ord === 'pezzi' ? r.pezzi : r.importo), +(P.ord === 'pezzi' ? r.pezzi_prec : r.importo_prec))) : '',
+    })).join('') || '<div class="empty">Nessun prodotto.</div>';
+    if (!pr.tipo || calo.error) { $('#p-calo').innerHTML = '<div class="empty">Serve un periodo di confronto: scegli "Ultimo mese".</div>'; return; }
+    $('#p-calo').innerHTML = calo.data.map((r, i) => pRow(i + 1, r, {
+      v: eur0(r.importo), s: `prima ${eur0(r.importo_prec)} · ${int(r.pezzi)} pz (prima ${int(r.pezzi_prec)}) · giac. ${r.giacenza ?? '—'}`,
+      d: dHtml(delta(+r.importo, +r.importo_prec)),
+    })).join('') || '<div class="empty">Nessun prodotto in forte calo. Bene!</div>';
+  } catch (e) { $('#p-top').innerHTML = `<div class="empty">Errore: ${esc(e.message)}</div>`; }
+}
+
+// ---------- ordini e richieste ----------
+const R = { scelto: null, pezzi: 1, t: null };
+const quando = (t) => { const d = new Date(t); return `${GG[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1} alle ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const STATI = { nuova: 'in attesa del prossimo ordine', prenotata: 'messa in ordine', problema: 'da controllare', annullata: 'annullata' };
+async function renderOrd() {
+  loadRichieste();
+  const { data, error } = await sb.from('ordini_controllo').select('*').order('quando', { ascending: false }).limit(1);
+  if (error || !data.length) { $('#o-lista').innerHTML = '<div class="empty">Nessun controllo pubblicato.</div>'; return; }
+  const o = data[0], d = o.dati || {};
+  $('#o-titolo').textContent = o.turno === 'sera' ? 'Ordine della sera' : 'Ordine delle 13';
+  $('#o-quando').textContent = quando(o.quando);
+  const rp = d.riepilogo;
+  let h = '';
+  if (rp) {
+    h += `<div class="riep-grid"><div><b>${rp.totale_righe ?? '—'}</b><span class="muted small">prodotti</span></div><div><b>${rp.totale_pezzi ?? '—'}</b><span class="muted small">pezzi</span></div><div><b>${rp.costo ? eur0(rp.costo) : '—'}</b><span class="muted small">costo</span></div></div>`;
+    if (rp.stato) h += `<p class="small"><b>Stato:</b> ${esc(rp.stato)}</p>`;
+    (rp.note || []).forEach((n) => { h += `<p class="small">• ${esc(n)}</p>`; });
+    if (rp.righe && rp.righe.length) h += '<h3 class="small muted">IN ORDINE</h3>' + rp.righe.map((r) => `<div class="pitem"><div class="prank">${esc(r.pezzi)}</div><div class="pname">${esc(r.prodotto)}</div><div class="psub2">${esc(r.grossista || '')}</div><div class="psub">${esc(r.nota || '')}</div><div></div></div>`).join('');
+    if (rp.tolti && rp.tolti.length) h += '<h3 class="small muted">TOLTI DALLA PROPOSTA</h3>' + rp.tolti.map((t) => `<p class="small">• ${esc(typeof t === 'string' ? t : (t.prodotto + ' – ' + (t.motivo || '')))}</p>`).join('');
+    if (rp.mancanti && rp.mancanti.length) h += '<h3 class="small muted">MANCANTI</h3>' + rp.mancanti.map((t) => `<p class="small">• ${esc(typeof t === 'string' ? t : t.prodotto)}</p>`).join('');
+  }
+  $('#o-riep').innerHTML = h;
+  const g = d.giacenze || [];
+  $('#o-lista').innerHTML = (g.length ? '<h3 class="small muted">CONTROLLO GIACENZE</h3>' : '') + g.map((r) => `<div class="pitem"><div class="prank">${int(r.da_ordinare)}</div><div class="pname">${esc(r.prodotto)}</div><div><span class="stato ${r.stato === 'URGENTE' ? 'URGENTE' : 'nuova'}">${esc(r.stato)}</span></div>
+     <div class="psub">giac. ${int(r.giacenza)} · ${nf1.format(r.vendite_giorno)}/giorno${r.nota ? ' · ' + esc(r.nota) : ''}</div><div></div></div>`).join('');
+}
+async function loadRichieste() {
+  const { data, error } = await sb.from('richieste_ordine').select('*').order('creata', { ascending: false }).limit(30);
+  if (error) { $('#r-lista').innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; }
+  $('#r-lista').innerHTML = data.map((r) => `<div class="pitem"><div class="prank">${r.pezzi}</div><div class="pname">${esc(r.prodotto)}</div>
+    <div><span class="stato ${r.stato}">${STATI[r.stato] || r.stato}</span></div>
+    <div class="psub">${quando(r.creata)}${r.nota ? ' · ' + esc(r.nota) : ''}${r.esito ? ' · ' + esc(r.esito) : ''}</div>
+    <div class="psub2">${r.stato === 'nuova' ? `<button class="mini-btn" data-annulla="${r.id}">Annulla</button>` : ''}</div></div>`).join('') || '<div class="empty">Nessuna richiesta.</div>';
+  $$('[data-annulla]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('Annullare questa richiesta?')) return;
+    const { error: e } = await sb.from('richieste_ordine').update({ stato: 'annullata' }).eq('id', +b.dataset.annulla);
+    if (e) alert(e.message); loadRichieste();
+  }));
+}
+async function cerca(q) {
+  q = q.trim(); if (q.length < 3) { $('#r-risultati').innerHTML = ''; return; }
+  const isCode = /^\d{6,10}$/.test(q);
+  let req = sb.from('prodotti').select('minsan,descrizione,ditta,prezzo,giacenza,classe').limit(15);
+  req = isCode ? req.like('minsan', q.padStart(9, '0') + '%') : req.ilike('descrizione', '%' + q.replace(/[%_]/g, '') + '%');
+  const { data, error } = await req.order('giacenza', { ascending: false });
+  if (error) { $('#r-risultati').innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; }
+  $('#r-risultati').innerHTML = data.map((p, i) => `<div class="pitem pick" data-i="${i}"><div class="prank">${p.classe || '·'}</div><div class="pname">${esc(p.descrizione)}</div><div class="pval">${eur(p.prezzo)}</div>
+    <div class="psub">${esc(p.minsan)} · ${esc(p.ditta || '')}</div><div class="psub2">giac. <b>${int(p.giacenza)}</b></div></div>`).join('') || '<div class="empty">Nessun prodotto trovato.</div>';
+  $$('#r-risultati .pick').forEach((el) => el.addEventListener('click', () => scegli(data[+el.dataset.i])));
+}
+function scegli(p) {
+  R.scelto = p; R.pezzi = 1; $('#r-pezzi').textContent = '1';
+  $('#r-nome').textContent = p.descrizione;
+  $('#r-info').textContent = `MINSAN ${p.minsan} · ${eur(p.prezzo)} · in giacenza ${int(p.giacenza)}`;
+  $('#r-scelto').hidden = false; $('#r-risultati').innerHTML = ''; $('#r-msg').textContent = '';
+}
+function bindOrd() {
+  $('#r-cerca').addEventListener('input', (e) => { clearTimeout(R.t); R.t = setTimeout(() => cerca(e.target.value), 300); });
+  $('#r-meno').addEventListener('click', () => { R.pezzi = Math.max(1, R.pezzi - 1); $('#r-pezzi').textContent = R.pezzi; });
+  $('#r-piu').addEventListener('click', () => { R.pezzi = Math.min(50, R.pezzi + 1); $('#r-pezzi').textContent = R.pezzi; });
+  $('#r-invia').addEventListener('click', async () => {
+    if (!R.scelto) return;
+    $('#r-invia').disabled = true;
+    const { data: { session } } = await sb.auth.getSession();
+    const { error } = await sb.from('richieste_ordine').insert({ minsan: R.scelto.minsan, prodotto: R.scelto.descrizione, pezzi: R.pezzi, nota: $('#r-nota').value.trim() || null, utente: session.user.email });
+    $('#r-invia').disabled = false;
+    if (error) { $('#r-msg').textContent = error.message; $('#r-msg').className = 'login-msg err'; return; }
+    $('#r-msg').textContent = `Fatto: ${R.pezzi} × ${R.scelto.descrizione} sarà messo nel prossimo ordine.`; $('#r-msg').className = 'login-msg ok';
+    $('#r-scelto').hidden = true; $('#r-cerca').value = ''; $('#r-nota').value = ''; R.scelto = null;
+    loadRichieste();
+  });
+  const chips = (sel, key, attr) => $$(sel + ' button').forEach((b) => b.addEventListener('click', () => {
+    $$(sel + ' button').forEach((x) => x.classList.toggle('on', x === b)); P[key] = attr(b); renderProd();
+  }));
+  chips('#p-per', 'per', (b) => +b.dataset.p); chips('#p-grp', 'grp', (b) => b.dataset.g); chips('#p-ord', 'ord', (b) => b.dataset.o);
+}
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-bindUI(); bindLogin(); start();
+bindUI(); bindOrd(); bindLogin(); start();
