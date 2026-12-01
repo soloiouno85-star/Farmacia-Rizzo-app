@@ -493,7 +493,7 @@ function updErr(e) {
 // ---------- prodotti ----------
 const P = { per: 1, grp: '', ord: 'importo', mesi: null };
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const meseLbl = (m) => { const [y, mm] = m.split('-'); return `${MESI3[+mm - 1]} ${y.slice(2)}`; };
+const meseLbl = (m) => { const [y, mm] = m.split('-'); return `${MESI3[+mm - 1]} ${y}`; };
 const shiftM = (m, n) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 async function mesiDisponibili() {
   if (P.mesi) return P.mesi;
@@ -501,7 +501,10 @@ async function mesiDisponibili() {
   P.mesi = data.map((r) => r.mese); return P.mesi;
 }
 function periodi(mesi) {
-  const a = mesi[mesi.length - 1], da = shiftM(a, -(P.per - 1));
+  // solo mesi CHIUSI: il mese in corso è parziale e falserebbe il confronto con l'anno scorso
+  const n = new Date(), cur = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
+  const chiusi = mesi.filter((m) => m < cur);
+  const a = (chiusi.length ? chiusi : mesi)[(chiusi.length ? chiusi : mesi).length - 1], da = shiftM(a, -(P.per - 1));
   const has = (x, y) => { for (let m = x; m <= y; m = shiftM(m, 1)) if (!mesi.includes(m)) return false; return true; };
   let pda = shiftM(da, -12), pa = shiftM(a, -12), tipo = "l'anno scorso";
   if (!has(pda, pa)) { pda = shiftM(da, -P.per); pa = shiftM(a, -P.per); tipo = 'il periodo prima'; if (!has(pda, pa)) { pda = pa = '0000-00'; tipo = ''; } }
