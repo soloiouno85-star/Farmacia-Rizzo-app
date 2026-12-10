@@ -139,10 +139,10 @@ function render() {
   $('#cmp-label').textContent = 'Δ vs ' + shortLabel(c);
 
   // hero
-  $('#h-ricavi').textContent = eur(A.ricavi);
-  const d = delta(A.ricavi, B.ricavi);
-  $('#h-delta').innerHTML = d === null ? 'nessun dato di confronto' : `${d >= 0 ? '▲' : '▼'} ${d >= 0 ? '+' : ''}${nf1.format(d)}% · ${eur0(B.ricavi)} ${S.cmp === 'anno' ? "l'anno scorso" : 'nel periodo prima'}`;
-  $('#h-sub').innerHTML = `<span>Lordo <b>${eur0(A.lordo)}</b></span><span>Margine <b>${eur0(A.margine)}</b> (${pct(div(A.margine, A.ricavi) * 100)})</span>${A.giorni > 1 ? `<span>${A.giorni} giorni</span>` : ''}`;
+  $('#h-ricavi').textContent = eur(A.lordo);
+  const d = delta(A.lordo, B.lordo);
+  $('#h-delta').innerHTML = d === null ? 'nessun dato di confronto' : `${d >= 0 ? '▲' : '▼'} ${d >= 0 ? '+' : ''}${nf1.format(d)}% · ${eur0(B.lordo)} ${S.cmp === 'anno' ? "l'anno scorso" : 'nel periodo prima'}`;
+  $('#h-sub').innerHTML = `<span>Totale ricavi <b>${eur(A.ricavi)}</b></span><span>Margine <b>${eur0(A.margine)}</b> (${pct(div(A.margine, A.ricavi) * 100)})</span>${A.giorni > 1 ? `<span>${A.giorni} giorni</span>` : ''}`;
   if (!A.giorni) $('#h-sub').innerHTML = '<span>Farmacia chiusa o nessun dato per questo periodo</span>';
 
   // kpi
