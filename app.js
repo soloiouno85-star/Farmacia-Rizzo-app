@@ -93,8 +93,8 @@ function range(mode, anchor) {
   if (parziale) b = L;
   return { a, b, parziale };
 }
-function cmpRange(mode, r) {
-  if (S.cmp === 'anno') {
+function cmpRange(mode, r, cmp = S.cmp) {
+  if (cmp === 'anno') {
     if (mode === 'giorno' || mode === 'settimana') return { a: addDays(r.a, -364), b: addDays(r.b, -364) };
     const sh = (d) => new Date(d.getFullYear() - 1, d.getMonth(), Math.min(d.getDate(), new Date(d.getFullYear() - 1, d.getMonth() + 1, 0).getDate()));
     return { a: sh(r.a), b: sh(r.b) };
@@ -495,6 +495,9 @@ function bindUI() {
     $$('#cmp .chip').forEach((x) => x.classList.toggle('on', x === b)); S.cmp = b.dataset.cmp; render();
   }));
   bindScad();
+  $$('#u-mode button').forEach((b) => b.addEventListener('click', () => { U.mode = b.dataset.mode; U.anchor = U.anchor || lastDataDate(); renderUtile(); }));
+  $('#u-prev').addEventListener('click', () => moveU(-1));
+  $('#u-next').addEventListener('click', () => moveU(1));
   $('#prev').addEventListener('click', () => move(-1));
   $('#next').addEventListener('click', () => move(1));
   $$('.view-btn').forEach((b) => b.addEventListener('click', () => {
@@ -513,7 +516,7 @@ function bindUI() {
   }));
   $('#refresh').addEventListener('click', async () => {
     const btn = $('#refresh'); btn.classList.add('spin');
-    try { await loadAll(true); S.anchor = lastDataDate(); render(); if (!$('#view-trend').hidden) renderTrend(); if (!$('#view-utile').hidden) renderUtile(); if (!$('#view-mag').hidden) renderMag(); } catch (e) { alert('Aggiornamento non riuscito: ' + e.message); }
+    try { await loadAll(true); S.anchor = lastDataDate(); U.anchor = S.anchor; render(); if (!$('#view-trend').hidden) renderTrend(); if (!$('#view-utile').hidden) renderUtile(); if (!$('#view-mag').hidden) renderMag(); } catch (e) { alert('Aggiornamento non riuscito: ' + e.message); }
     btn.classList.remove('spin');
   });
   $('#logout').addEventListener('click', async () => { await sb.auth.signOut(); localStorage.removeItem(CACHE_KEY); location.reload(); });
@@ -523,6 +526,12 @@ function bindUI() {
   $('#view-stat').addEventListener('touchend', (e) => {
     if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
     if (Math.abs(dx) > 80 && !e.target.closest('.tbl-wrap')) move(dx > 0 ? -1 : 1);
+  }, { passive: true });
+  let xu = null;
+  $('#view-utile').addEventListener('touchstart', (e) => { xu = e.touches[0].clientX; }, { passive: true });
+  $('#view-utile').addEventListener('touchend', (e) => {
+    if (xu === null) return; const dx = e.changedTouches[0].clientX - xu; xu = null;
+    if (Math.abs(dx) > 80 && !e.target.closest('.tbl-wrap')) moveU(dx > 0 ? -1 : 1);
   }, { passive: true });
 }
 
@@ -683,55 +692,106 @@ function giorniRimasti(L) {
   return n;
 }
 const sgn = (v) => (v < 0 ? '−' : '') + eur0(Math.abs(v));
+U.mode = 'mese'; U.anchor = null;
+const isOpenDay = (d) => (d.getDay() !== 0 && !FESTE.includes(d.getDate() + '-' + (d.getMonth() + 1))) || (S.byDate.get(iso(d)) && +S.byDate.get(iso(d)).ricavi > 0);
+// costi fissi del periodo: mese e anno = un costo mensile intero per ogni mese con dati; giorno e settimana = costo mensile diviso i giorni di apertura, per ogni giorno aperto
+function costiPeriodo(C, a, b, mode) {
+  if (mode === 'mese' || mode === 'anno') {
+    const mesi = new Set(); const A = iso(a), B = iso(b);
+    for (const r of S.rows) { if (r.data < A) continue; if (r.data > B) break; mesi.add(r.data.slice(0, 7)); }
+    return C * mesi.size;
+  }
+  let n = 0; const tot = {};
+  for (let d = new Date(a); d <= b; d = addDays(d, 1)) {
+    if (!isOpenDay(d)) continue;
+    const k = d.getFullYear() * 12 + d.getMonth(); if (tot[k] === undefined) tot[k] = giorniApertura(d.getFullYear(), d.getMonth());
+    n += C / tot[k];
+  }
+  return n;
+}
+function giorniAperti(a, b) { let n = 0; for (let d = new Date(a); d <= b; d = addDays(d, 1)) if (isOpenDay(d)) n++; return n; }
+function utileDi(C, a, b, mode) { const s = sumRange(a, b); s.costi = costiPeriodo(C, a, b, mode); s.utile = s.margine - s.costi; return s; }
+function moveU(dir) {
+  const m = U.mode, d = U.anchor;
+  if (m === 'giorno') { const n = dir < 0 ? prevDataDay(d) : nextDataDay(d); if (n) U.anchor = n; }
+  else if (m === 'settimana') U.anchor = addDays(d, 7 * dir);
+  else if (m === 'mese') U.anchor = new Date(d.getFullYear(), d.getMonth() + dir, 1);
+  else U.anchor = new Date(d.getFullYear() + dir, 0, 1);
+  const L = lastDataDate(); if (U.anchor > L) U.anchor = L;
+  renderUtile();
+}
+const U_TIT = { giorno: ['Utile giorno per giorno', 'Ultimi 14 giorni'], settimana: ['Utile settimana per settimana', 'Ultime 12 settimane'], mese: ['Utile mese per mese', 'Ultimi 12 mesi'], anno: ['Utile anno per anno', 'Anni'] };
 async function renderUtile() {
   if (!S.rows.length) return;
   let costi;
   try { costi = await loadCosti(); } catch (e) { $('#u-sub').textContent = 'Costi non disponibili: ' + e.message; return; }
   const C = costi.reduce((s, x) => s + +x.importo_mensile, 0);
-  const L = lastDataDate(), y = L.getFullYear(), m = L.getMonth();
-  const A = sumRange(new Date(y, m, 1), L);
-  const tot = giorniApertura(y, m), rim = giorniRimasti(L);
-  const mProj = A.giorni ? A.margine / A.giorni * (A.giorni + rim) : 0;
-  const utile = A.margine - C, uProj = mProj - C;
-  $('#u-k').textContent = 'Utile stimato · ' + MESI[m];
-  $('#u-utile').textContent = sgn(utile);
-  $('#u-delta').innerHTML = A.giorni ? `${uProj >= 0 ? '▲' : '▼'} Proiezione a fine mese ${sgn(uProj)}` : 'nessun dato per questo mese';
-  $('#u-sub').innerHTML = `<span>Margine finora <b>${eur0(A.margine)}</b></span><span>Costi fissi del mese <b>${eur0(C)}</b></span>`;
+  const L = lastDataDate(); if (!U.anchor) U.anchor = L; if (U.anchor > L) U.anchor = L;
+  const mode = U.mode, r = range(mode, U.anchor);
+  $$('#u-mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  $('#u-label').textContent = labelFor(mode, r);
+  $('#u-next').disabled = r.b >= L;
+  const A = utileDi(C, r.a, r.b, mode);
+  const kk = { giorno: 'giorno', settimana: 'settimana', mese: MESI[r.a.getMonth()], anno: String(r.a.getFullYear()) }[mode];
+  $('#u-k').textContent = 'Utile stimato · ' + kk;
+  $('#u-utile').textContent = sgn(A.utile);
+  // confronto con il periodo prima
+  const cr = cmpRange(mode, r, 'prec'); const B = utileDi(C, cr.a, cr.b, mode);
+  const rimasti = mode === 'mese' && r.parziale ? giorniRimasti(L) : 0;
+  if (!A.giorni) $('#u-delta').textContent = 'farmacia chiusa o nessun dato per questo periodo';
+  else if (B.giorni) { const d = A.utile - B.utile; $('#u-delta').innerHTML = `${d >= 0 ? '▲ +' : '▼ '}${sgn(d)} rispetto ${mode === 'giorno' ? 'al giorno prima' : mode === 'settimana' ? 'alla settimana prima' : mode === 'mese' ? 'al mese prima' : "all'anno scorso"}`; }
+  else $('#u-delta').textContent = 'nessun dato di confronto';
+  const mProj = A.giorni ? A.margine / A.giorni * (A.giorni + rimasti) : 0;
+  const Cmese = C; const uProj = mProj - Cmese;
+  $('#u-sub').innerHTML = `<span>Margine <b>${eur0(A.margine)}</b></span><span>Costi fissi <b>${eur0(A.costi)}</b></span>` + (rimasti ? `<span>Proiezione fine mese <b>${sgn(uProj)}</b></span>` : '');
   // copertura costi
-  const cop = C ? A.margine / C * 100 : 0;
+  const cop = A.costi ? A.margine / A.costi * 100 : 0;
   $('#be-pct').textContent = nf1.format(cop) + '%';
   $('#be-fill').style.width = Math.min(100, cop) + '%';
   $('#be-a').innerHTML = `<b>${eur0(A.margine)}</b> di margine`;
-  $('#be-b').textContent = 'su ' + eur0(C) + ' di costi';
+  $('#be-b').textContent = 'su ' + eur0(A.costi) + ' di costi';
   const bp = $('#be-proj');
-  if (cop >= 100) { bp.className = 'goal-proj'; bp.textContent = `Costi del mese coperti: da qui in poi è utile (${sgn(utile)} finora).`; }
-  else { bp.className = 'goal-proj low'; bp.textContent = `Mancano ${eur0(C - A.margine)} di margine per coprire i costi del mese · ${rim} giorni di apertura rimasti`; }
+  if (cop >= 100) { bp.className = 'goal-proj'; bp.textContent = `Costi coperti: ${sgn(A.utile)} di utile ${mode === 'giorno' ? 'in questa giornata' : 'in questo periodo'}.`; }
+  else { bp.className = 'goal-proj low'; bp.textContent = `Mancano ${eur0(A.costi - A.margine)} di margine per coprire i costi${rimasti ? ' · ' + rimasti + ' giorni di apertura rimasti' : ''}`; }
   // tabella pareggio
   const mgPct = A.ricavi ? A.margine / A.ricavi : 0;
+  const target = A.costi;
   let cum = 0, ggPar = null;
-  for (const r of S.rows) { if (r.data < iso(new Date(y, m, 1))) continue; if (r.data > iso(L)) break; cum += r.margine; if (cum >= C && !ggPar) { const d = parse(r.data); ggPar = `${d.getDate()} ${MESI[d.getMonth()]}`; } }
+  for (const x of S.rows) { if (x.data < iso(r.a)) continue; if (x.data > iso(r.b)) break; cum += x.margine; if (cum >= target && !ggPar) { const d = parse(x.data); ggPar = `${GG[d.getDay()]} ${d.getDate()} ${MESI3[d.getMonth()]}`; } }
   let h = '<tr><th>Voce</th><th>Valore</th></tr>';
-  h += `<tr><td>Margine al giorno per pareggiare</td><td>${eur0(div(C, tot))}</td></tr>`;
-  h += `<tr><td>Margine medio al giorno finora</td><td>${eur0(div(A.margine, A.giorni))}</td></tr>`;
-  h += `<tr><td>Ricavi del mese per pareggiare</td><td>${mgPct ? eur0(C / mgPct) : '—'}</td></tr>`;
-  h += `<tr><td>Ricavi fatti finora</td><td>${eur0(A.ricavi)}</td></tr>`;
-  h += `<tr><td>Giorno del pareggio</td><td>${ggPar || 'non ancora raggiunto'}</td></tr>`;
-  h += `<tr><td>Giorni di apertura (fatti / totali)</td><td>${A.giorni} / ${tot}</td></tr>`;
+  h += `<tr><td>Costi fissi al giorno di apertura</td><td>${eur0(div(C, giorniApertura(r.b.getFullYear(), r.b.getMonth())))}</td></tr>`;
+  h += `<tr><td>Margine medio al giorno</td><td>${eur0(div(A.margine, A.giorni))}</td></tr>`;
+  h += `<tr><td>Utile medio al giorno</td><td class="${A.utile >= 0 ? 'u-pos' : 'u-neg'}">${sgn(div(A.utile, A.giorni))}</td></tr>`;
+  h += `<tr><td>Ricavi per pareggiare</td><td>${mgPct ? eur0(target / mgPct) : '—'}</td></tr>`;
+  h += `<tr><td>Ricavi fatti</td><td>${eur0(A.ricavi)}</td></tr>`;
+  if (mode !== 'giorno') h += `<tr><td>Giorno del pareggio</td><td>${ggPar || 'non ancora raggiunto'}</td></tr>`;
+  h += `<tr><td>Giorni di apertura (fatti${mode === 'mese' ? ' / totali' : ''})</td><td>${A.giorni}${mode === 'mese' ? ' / ' + giorniApertura(r.a.getFullYear(), r.a.getMonth()) : ''}</td></tr>`;
   $('#t-be').innerHTML = h;
-  // ultimi 12 mesi
-  const labels = [], vals = [], cols = [];
-  let th = '<tr><th>Mese</th><th>Margine</th><th>Costi</th><th>Utile</th></tr>';
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(y, m - i, 1); let e = new Date(d.getFullYear(), d.getMonth() + 1, 0); const parz = e > L; if (parz) e = L;
-    const s = sumRange(d, e); if (!s.giorni) continue;
-    const ut = s.margine - C;
-    labels.push(`${MESI3[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`); vals.push(Math.round(ut));
-    cols.push(ut >= 0 ? (parz ? css('--brand') + '88' : css('--brand')) : css('--down'));
-    th += `<tr><td>${MESI3[d.getMonth()]} ${d.getFullYear()}${parz ? ' <span class="muted small">(in corso)</span>' : ''}</td><td>${eur0(s.margine)}</td><td>${eur0(C)}</td><td class="${ut >= 0 ? 'u-pos' : 'u-neg'}">${sgn(ut)}</td></tr>`;
+  // serie: ultimi periodi che finiscono con quello scelto
+  const per = [];
+  if (mode === 'giorno') {
+    const ds = S.rows.filter((x) => x.data <= iso(r.b)).slice(-14);
+    ds.forEach((x) => { const d = parse(x.data); per.push({ a: d, b: d, lab: `${GG[d.getDay()]} ${d.getDate()}`, tab: `${GG[d.getDay()]} ${d.getDate()} ${MESI3[d.getMonth()]}`, parz: false }); });
+  } else {
+    const N = mode === 'settimana' ? 12 : mode === 'mese' ? 12 : 5;
+    for (let i = N - 1; i >= 0; i--) {
+      const an = mode === 'settimana' ? addDays(U.anchor, -7 * i) : mode === 'mese' ? new Date(U.anchor.getFullYear(), U.anchor.getMonth() - i, 1) : new Date(U.anchor.getFullYear() - i, 0, 1);
+      const q = range(mode, an);
+      const lab = mode === 'settimana' ? `${q.a.getDate()}/${q.a.getMonth() + 1}` : mode === 'mese' ? `${MESI3[q.a.getMonth()]} ${String(q.a.getFullYear()).slice(2)}` : String(q.a.getFullYear());
+      const tab = mode === 'settimana' ? `${q.a.getDate()} ${MESI3[q.a.getMonth()]} – ${q.b.getDate()} ${MESI3[q.b.getMonth()]}` : mode === 'mese' ? `${MESI3[q.a.getMonth()]} ${q.a.getFullYear()}` : String(q.a.getFullYear());
+      per.push({ a: q.a, b: q.b, lab, tab, parz: q.parziale });
+    }
   }
-  // la tabella parte dal mese piu' recente
-  const rowsT = th.split('</tr>').filter(Boolean); const head = rowsT.shift();
-  $('#t-utile').innerHTML = head + '</tr>' + rowsT.reverse().join('</tr>') + '</tr>';
+  const labels = [], vals = [], cols = []; const righe = [];
+  per.forEach((p) => {
+    const s = utileDi(C, p.a, p.b, mode); if (!s.giorni) return;
+    labels.push(p.lab); vals.push(Math.round(s.utile));
+    cols.push(s.utile >= 0 ? (p.parz ? css('--brand') + '88' : css('--brand')) : css('--down'));
+    righe.push(`<tr><td>${p.tab}${p.parz ? ' <span class="muted small">(in corso)</span>' : ''}</td><td>${eur0(s.margine)}</td><td>${eur0(s.costi)}</td><td class="${s.utile >= 0 ? 'u-pos' : 'u-neg'}">${sgn(s.utile)}</td></tr>`);
+  });
+  $('#u-chart-t').textContent = U_TIT[mode][0];
+  $('#u-tab-t').textContent = U_TIT[mode][1];
+  $('#t-utile').innerHTML = '<tr><th>Periodo</th><th>Margine</th><th>Costi</th><th>Utile</th></tr>' + righe.reverse().join('');
   if (window.Chart) chart('chart-utile', { type: 'bar', data: { labels, datasets: [{ label: 'Utile stimato', data: vals, backgroundColor: cols, borderRadius: 8, borderSkipped: false, maxBarThickness: 28 }] }, options: baseOpts(eur0) });
   // costi
   $('#u-costi-tot').textContent = eur0(C) + ' al mese';

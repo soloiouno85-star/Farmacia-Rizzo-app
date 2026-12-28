@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 <div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
@@ -240,6 +240,19 @@
 
   <!-- VISTA UTILE -->
   <section id="view-utile" hidden>
+    <div class="controls">
+      <div class="seg" id="u-mode">
+        <button data-mode="giorno">Giorno</button>
+        <button data-mode="settimana">Sett.</button>
+        <button data-mode="mese" class="on">Mese</button>
+        <button data-mode="anno">Anno</button>
+      </div>
+      <div class="period">
+        <button class="nav-btn" id="u-prev" aria-label="Precedente">‹</button>
+        <div class="period-label" id="u-label">—</div>
+        <button class="nav-btn" id="u-next" aria-label="Successivo">›</button>
+      </div>
+    </div>
     <div class="hero card">
       <div class="hero-k"><span class="hero-dot"></span><span id="u-k">Utile stimato</span></div>
       <div class="hero-v" id="u-utile">—</div>
@@ -257,11 +270,11 @@
       <table class="tbl" id="t-be"></table>
     </div>
     <div class="card">
-      <div class="card-h"><h2>Utile mese per mese</h2></div>
+      <div class="card-h"><h2 id="u-chart-t">Utile mese per mese</h2></div>
       <div class="chart-box"><canvas id="chart-utile"></canvas></div>
     </div>
     <div class="card fold" data-open="1">
-      <div class="card-h"><h2>Ultimi 12 mesi</h2></div>
+      <div class="card-h"><h2 id="u-tab-t">Ultimi 12 mesi</h2></div>
       <div class="tbl-wrap"><table class="tbl" id="t-utile"></table></div>
     </div>
     <div class="card fold">
@@ -296,6 +309,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/chart.umd.js"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
