@@ -7,14 +7,14 @@
 <meta name="theme-color" content="#F5F7F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0B110E" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex, nofollow">
-<link rel="manifest" href="manifest.webmanifest?v=3">
+<link rel="manifest" href="manifest.webmanifest?v=4">
 <link rel="icon" href="icons/favicon-48.png?v=3" sizes="48x48">
 <link rel="icon" href="icons/icon-192.png?v=3" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/icon-180.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
 <div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
@@ -82,65 +82,59 @@
         <button data-cmp="prec" class="chip">periodo prima</button>
       </div>
     </div>
-
-    <div class="hero card">
+    <div class="cols">
+      <div class="col">
+    <div style="--o:1" class="hero card">
       <div class="hero-k"><span class="hero-dot"></span>Ricavo lordo</div>
       <div class="hero-v" id="h-ricavi">—</div>
       <div class="hero-d" id="h-delta"></div>
       <svg class="spark" id="h-spark" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="hero-sub" id="h-sub"></div>
     </div>
-
-    <div class="card goal" id="goal" role="button" tabindex="0" title="Tocca per cambiare l'obiettivo">
+    <div style="--o:2" class="card goal" id="goal" role="button" tabindex="0" title="Tocca per cambiare l'obiettivo">
       <div class="goal-h"><span class="goal-t" id="goal-t">Obiettivo del mese</span><span class="goal-pct" id="goal-pct"></span></div>
       <div class="goal-bar"><i id="goal-fill"></i><b id="goal-mark"></b></div>
       <div class="goal-row"><span id="goal-a"></span><span id="goal-b"></span></div>
       <div class="goal-proj" id="goal-proj"></div>
     </div>
-
-    <div class="kpis" id="kpis"></div>
-
-    <div class="card fold" data-open="1" id="scad-card">
+    <div style="--o:5" class="card">
+      <div class="card-h"><h2 id="chart-title">Andamento</h2></div>
+      <div class="chart-box"><canvas id="chart"></canvas></div>
+    </div>
+    <div style="--o:7" class="card">
+      <div class="card-h"><h2>Incassi per pagamento</h2></div>
+      <div id="pag"></div>
+    </div>
+    <div style="--o:8" class="card">
+      <div class="card-h"><h2>Ricette ASL</h2></div>
+      <div id="asl"></div>
+    </div>
+      </div>
+      <div class="col">
+    <div style="--o:3" class="kpis" id="kpis"></div>
+    <div style="--o:6" class="card fold" data-open="1">
+      <div class="card-h"><h2>Riepilogo</h2><span id="cmp-label" hidden></span></div>
+      <table class="tbl" id="t-riep"></table>
+    </div>
+    <div style="--o:4" class="card fold" data-open="1" id="scad-card">
       <div class="card-h"><h2>Pagamenti fornitori</h2>
         <div class="period mini"><button class="nav-btn" id="s-prev" aria-label="Mese prima">‹</button><div class="period-label" id="s-label">—</div><button class="nav-btn" id="s-next" aria-label="Mese dopo">›</button></div>
       </div>
       <div id="scad"><div class="empty">Caricamento…</div></div>
     </div>
-
-    <div class="card">
-      <div class="card-h"><h2 id="chart-title">Andamento</h2></div>
-      <div class="chart-box"><canvas id="chart"></canvas></div>
-    </div>
-
-    <div class="card fold" data-open="1">
-      <div class="card-h"><h2>Riepilogo</h2><span id="cmp-label" hidden></span></div>
-      <table class="tbl" id="t-riep"></table>
-    </div>
-
-    <div class="grid2">
-      <div class="card">
-        <div class="card-h"><h2>Incassi per pagamento</h2></div>
-        <div id="pag"></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h2>Ricette ASL</h2></div>
-        <div id="asl"></div>
-      </div>
-    </div>
-
-    <div class="card fold">
+    <div style="--o:9" class="card fold">
       <div class="card-h"><h2>Pezzi venduti</h2></div>
       <table class="tbl" id="t-pezzi"></table>
     </div>
-
-    <div class="card fold">
+    <div style="--o:10" class="card fold">
       <div class="card-h"><h2>Valore e margine per categoria</h2></div>
       <table class="tbl" id="t-cat"></table>
     </div>
-
-    <div class="card fold">
+    <div style="--o:11" class="card fold">
       <div class="card-h"><h2>Sconti</h2></div>
       <table class="tbl" id="t-sconti"></table>
+    </div>
+      </div>
     </div>
   </section>
 
@@ -167,20 +161,28 @@
         <button data-o="pezzi" class="chip">pezzi</button>
       </div>
     </div>
-    <div class="card fold" data-open="1">
+    <div class="cols">
+      <div class="col">
+    <div style="--o:1" class="card fold" data-open="1">
       <div class="card-h"><h2>I più venduti</h2><span class="muted small" id="p-label"></span></div>
       <div id="p-top" class="plist"></div>
     </div>
-    <div class="card fold" data-open="1">
+      </div>
+      <div class="col">
+    <div style="--o:2" class="card fold" data-open="1">
       <div class="card-h"><h2>In calo rispetto all'anno scorso</h2></div>
       <div id="p-calo" class="plist"></div>
+    </div>
+      </div>
     </div>
     <p class="muted small" style="padding:0 4px">Dermocosmetica: cosmetici e prodotti per l'igiene. Parafarmaco: dispositivi, infanzia e tutto il resto che non è farmaco (integratori e dermocosmetica hanno un filtro a parte). Stupefacenti esclusi.</p>
   </section>
 
   <!-- VISTA ORDINI -->
   <section id="view-ord" hidden>
-    <div class="card">
+    <div class="cols">
+      <div class="col">
+    <div style="--o:0" class="card">
       <div class="card-h"><h2>Richiedi un prodotto</h2></div>
       <p class="muted small" style="margin:0 0 10px">Lo metto in prenotazione nel prossimo ordine (12:00 o 19:00). L'invio dell'ordine resta a voi.</p>
       <input id="r-cerca" class="inp" type="search" placeholder="Cerca per nome o codice MINSAN" autocomplete="off">
@@ -203,14 +205,18 @@
       </div>
       <div class="login-msg" id="r-msg"></div>
     </div>
-    <div class="card fold" data-open="1">
+    <div style="--o:1" class="card fold" data-open="1">
       <div class="card-h"><h2>Le richieste</h2></div>
       <div id="r-lista" class="plist"></div>
     </div>
-    <div class="card fold" data-open="1">
+      </div>
+      <div class="col">
+    <div style="--o:2" class="card fold" data-open="1">
       <div class="card-h"><h2 id="o-titolo">Ultimo controllo dell'ordine</h2><span class="muted small" id="o-quando"></span></div>
       <div id="o-riep"></div>
       <div id="o-lista" class="plist"></div>
+    </div>
+      </div>
     </div>
   </section>
 
@@ -226,17 +232,21 @@
       </div>
       <div class="chart-box tall"><canvas id="chart-mesi"></canvas></div>
     </div>
-    <div class="card fold" data-open="1">
+    <div class="cols">
+      <div class="col">
+    <div style="--o:1" class="card fold" data-open="1">
       <div class="card-h"><h2>Anno per anno</h2></div>
       <table class="tbl" id="t-anni"></table>
     </div>
-    <div class="card fold">
+      </div>
+      <div class="col">
+    <div style="--o:2" class="card fold">
       <div class="card-h"><h2>Ultimi 13 mesi</h2></div>
       <div class="tbl-wrap"><table class="tbl" id="t-mesi"></table></div>
     </div>
+      </div>
+    </div>
   </section>
-
-  <footer class="foot muted small">Dati da WinFarm · aggiornati ogni ora, lun–sab 9–20</footer>
 
   <!-- VISTA UTILE -->
   <section id="view-utile" hidden>
@@ -253,62 +263,76 @@
         <button class="nav-btn" id="u-next" aria-label="Successivo">›</button>
       </div>
     </div>
-    <div class="hero card">
+    <div class="cols">
+      <div class="col">
+    <div style="--o:1" class="hero card">
       <div class="hero-k"><span class="hero-dot"></span><span id="u-k">Utile stimato</span></div>
       <div class="hero-v" id="u-utile">—</div>
       <div class="hero-d" id="u-delta"></div>
       <div class="hero-sub" id="u-sub"></div>
     </div>
-    <div class="card goal be" id="be">
+    <div style="--o:2" class="card goal be" id="be">
       <div class="goal-h"><span class="goal-t">Costi fissi coperti</span><span class="goal-pct" id="be-pct"></span></div>
       <div class="goal-bar"><i id="be-fill"></i></div>
       <div class="goal-row"><span id="be-a"></span><span id="be-b"></span></div>
       <div class="goal-proj" id="be-proj"></div>
     </div>
-    <div class="card">
-      <div class="card-h"><h2>Punto di pareggio</h2></div>
-      <table class="tbl" id="t-be"></table>
-    </div>
-    <div class="card">
+    <div style="--o:4" class="card">
       <div class="card-h"><h2 id="u-chart-t">Utile mese per mese</h2></div>
       <div class="chart-box"><canvas id="chart-utile"></canvas></div>
     </div>
-    <div class="card fold" data-open="1">
+      </div>
+      <div class="col">
+    <div style="--o:3" class="card">
+      <div class="card-h"><h2>Punto di pareggio</h2></div>
+      <table class="tbl" id="t-be"></table>
+    </div>
+    <div style="--o:5" class="card fold" data-open="1">
       <div class="card-h"><h2 id="u-tab-t">Ultimi 12 mesi</h2></div>
       <div class="tbl-wrap"><table class="tbl" id="t-utile"></table></div>
     </div>
-    <div class="card fold">
+    <div style="--o:6" class="card fold">
       <div class="card-h"><h2>Costi fissi considerati</h2><span class="muted small" id="u-costi-tot"></span></div>
       <div id="u-costi" class="plist"></div>
       <p class="muted small" style="margin:10px 0 0">È una stima: margine operativo di WinFarm meno i costi fissi indicati. Non comprende imposte, contributi dei dipendenti e dei soci oltre l'ENPAF, noleggi, interessi del fido e consulenze. Gli stipendi sono al netto.</p>
+    </div>
+      </div>
     </div>
   </section>
 
   <!-- VISTA MAGAZZINO -->
   <section id="view-mag" hidden>
-    <div class="hero card">
+    <div class="cols">
+      <div class="col">
+    <div style="--o:0" class="hero card">
       <div class="hero-k"><span class="hero-dot"></span>Valore del magazzino</div>
       <div class="hero-v" id="m-val">—</div>
       <div class="hero-d" id="m-agg"></div>
       <div class="hero-sub" id="m-sub"></div>
     </div>
-    <div class="kpis" id="m-fermi"></div>
-    <div class="card fold" data-open="1">
+    <div style="--o:2" class="card fold" data-open="1">
       <div class="card-h"><h2>Da riordinare</h2><span class="muted small" id="m-n-es"></span></div>
       <div id="m-esaur" class="plist"></div>
       <p class="muted small" style="margin:10px 0 0">Prodotti che vendono almeno un pezzo ogni 3 giorni e hanno meno di 3 giorni di scorta. L'elenco è indicativo: non tiene conto delle regole d'ordine (EG, acquisti diretti dalle aziende, celiaci).</p>
     </div>
-    <div class="card fold" data-open="1">
+      </div>
+      <div class="col">
+    <div style="--o:1" class="kpis" id="m-fermi"></div>
+    <div style="--o:3" class="card fold" data-open="1">
       <div class="card-h"><h2>Fermi da smaltire</h2><span class="muted small">per capitale immobilizzato</span></div>
       <div id="m-fermi-top" class="plist"></div>
       <p class="muted small" style="margin:10px 0 0">Prodotti in magazzino senza vendite da oltre 12 mesi (o mai venduti), in ordine di costo bloccato.</p>
     </div>
+      </div>
+    </div>
   </section>
+
+  <footer class="foot muted small">Dati da WinFarm · aggiornati ogni 30 minuti, lun–sab 9–20</footer>
 
 </main>
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/chart.umd.js"></script>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

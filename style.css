@@ -80,21 +80,11 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 .view-btn svg{width:20px;height:20px;padding:4px 14px;box-sizing:content-box;border-radius:999px;transition:background .2s}
 .view-btn.on{color:var(--brand-ink)}
 .view-btn.on svg{background:var(--brand-soft)}
-@media (min-width:1024px){
-  .views{position:sticky;top:calc(61px + env(safe-area-inset-top));bottom:auto;left:auto;right:auto;display:flex;gap:4px;width:max-content;margin:4px 0 18px;padding:5px;
-    border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-sm);background:var(--card)}
-  .view-btn{flex-direction:row;gap:8px;font-size:14px;padding:9px 16px;border-radius:10px}
-  .view-btn svg{width:18px;height:18px;padding:0;background:none!important}
-  .view-btn:hover{color:var(--ink)}
-  .view-btn.on{background:var(--brand);color:#fff}
-  .app{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
-}
 .app > section{animation:fade .25s ease}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 
 /* ---------- CONTROLLI ---------- */
 .controls{padding:8px 0 14px;display:grid;gap:10px}
-@media (min-width:760px){#view-stat .controls{grid-template-columns:auto 1fr;align-items:center}#view-stat .controls .cmp{grid-column:1/-1}}
 .seg{display:flex;background:var(--line-2);border-radius:12px;padding:3px;gap:2px}
 .seg button{flex:1;border:0;background:none;padding:8px 12px;border-radius:9px;font-weight:600;font-size:14px;color:var(--muted);transition:background .15s,color .15s}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(15,26,20,.08),0 1px 6px rgba(15,26,20,.05)}
@@ -168,8 +158,6 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 .tbl tr.sub td{font-size:13px}
 .tbl tr.sub td:first-child{padding-left:16px;color:var(--muted)}
 
-.grid2{display:grid;gap:14px;grid-template-columns:1fr}
-@media(min-width:760px){.grid2{grid-template-columns:1fr 1fr;margin-bottom:14px}.grid2 .card{margin-bottom:0}}
 .bars{display:grid;gap:14px}
 .bar-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:14px;align-items:center}
 .bar-row .v{font-weight:700;font-variant-numeric:tabular-nums}
@@ -264,7 +252,7 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 /* logo intestazione (v14): logo orizzontale trasparente, più grande e leggibile */
 .top-logo{height:40px;width:auto;flex:none;display:block;background:none!important;padding:0!important;border-radius:0!important}
 @media (prefers-color-scheme: dark){.top-logo{filter:brightness(1.25) saturate(1.1)}}
-@media (max-width:759px){
+@media (max-width:699px){
   .topbar{flex-wrap:wrap;row-gap:6px}
   .top-logo{order:1}
   #refresh{order:2;margin-left:auto}
@@ -275,8 +263,8 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 }
 @media (max-width:360px){ .top-logo{height:36px} }
 
-/* ---------- tabelle intere sullo schermo del telefono (v17) ---------- */
-@media (max-width:520px){
+/* ---------- tabelle intere sullo schermo del telefono (v17) e nelle colonne del Fold aperto ---------- */
+@media (max-width:520px),(min-width:700px) and (max-width:1100px){
   .tbl{font-size:12.5px}
   .tbl th{font-size:9.5px;letter-spacing:.02em;padding:7px 3px}
   .tbl td{padding:9px 3px}
@@ -360,31 +348,53 @@ section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
 .u-pos{color:var(--up)}.u-neg{color:var(--down)}
 .tbl td.u-pos,.tbl td.u-neg{font-weight:700}
 
-/* ---------- SCHERMO LARGO (Galaxy Z Fold aperto, tablet): due colonne ---------- */
-@media (min-width:600px){
-  .app{padding-left:24px;padding-right:24px}
-  .topbar{margin:0 -24px;padding-left:24px;padding-right:24px}
-  .app > section:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
-  .app > section > *{min-width:0;margin-bottom:0!important}
-  .app > section > .controls,.app > section > .hero,.app > section > .kpis,.app > section > .grid2,
-  .app > section > .card:has(.chart-box),.app > section > .card:has(.tbl-wrap),.app > section > .card:has(.riep-grid){grid-column:1/-1}
-  .app > section > .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-  .hero-v{font-size:clamp(44px,7vw,60px)}
-  .chart-box{height:270px}.chart-box.tall{height:330px}
-  .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-  .card{padding:18px;border-radius:20px}
-  #view-stat .controls,#view-utile .controls{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 16px}
-  #view-stat .controls .cmp{grid-column:1/-1}
-  #goal{grid-column:1/-1}
-  .tbl{font-size:14.5px}
-}
-/* schermo molto largo ma quasi quadrato (Fold aperto in verticale/orizzontale): tre colonne solo oltre 1000px */
-@media (min-width:1000px){
-  .app > section:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
-}
+/* ---------- GALAXY Z FOLD 8 (v27) ----------
+   chiuso circa 416x657 (10:16) · aperto circa 816x616 (4:3, piu' largo che alto) · aperto e ruotato circa 616x816
+   Le due colonne sono indipendenti: chiudere o aprire una scheda non lascia buchi nell'altra. */
+.cols{display:flex;flex-direction:column}
+.col{display:contents}
+.cols .col>*{order:var(--o);min-width:0}
+#m-fermi .kpi-k{white-space:normal;min-height:2.4em}
 
-/* Fold aperto: barra in basso più grande */
-@media (min-width:600px) and (max-width:1023px){
-  .view-btn{font-size:13px}
-  .view-btn svg{width:26px;height:26px}
+/* chiuso: schermo largo ma basso */
+@media (max-width:520px) and (max-height:760px){
+  .topbar{padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px;row-gap:2px}
+  .icon-btn{width:36px;height:36px}
+  .hero{padding:13px 16px 12px}
+  .hero-v{margin:4px 0 6px}
+  .spark{height:34px;margin-top:8px}
 }
+/* aperto e ruotato in verticale: una colonna, tutto piu' grande */
+@media (min-width:521px) and (max-width:699px){
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .view-btn{font-size:12.5px}
+  #view-stat .controls,#view-utile .controls{grid-template-columns:auto 1fr;align-items:center}
+  #view-stat .controls .cmp{grid-column:1/-1}
+}
+/* aperto: menu a sinistra (lo schermo e' basso, la barra in basso ruberebbe spazio) e due colonne */
+@media (min-width:700px){
+  :root{--rail:84px}
+  .app{max-width:1240px;padding:0 max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(var(--rail) + 16px + env(safe-area-inset-left))}
+  .topbar{margin:0 -16px;padding-left:16px;padding-right:16px}
+  .views{top:0;bottom:0;right:auto;width:calc(var(--rail) + env(safe-area-inset-left));display:flex;flex-direction:column;justify-content:center;gap:6px;
+    padding:calc(8px + env(safe-area-inset-top)) 4px calc(8px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left));border-top:0;border-right:1px solid var(--line)}
+  .view-btn{font-size:11.5px;padding:8px 0;flex:0 1 72px}
+  .view-btn svg{width:22px;height:22px;padding:4px 15px}
+  .controls{padding:4px 0 12px}
+  #view-stat .controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px 14px}
+  #view-utile .controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:14px}
+  #view-stat .controls .cmp{grid-column:1/-1}
+  .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .cols .col>*{order:0;margin-bottom:0}
+  #view-trend .cols{grid-template-columns:minmax(0,1fr)} /* tabelle con 6 colonne: tutta larghezza */
+  .card{padding:16px}
+  .tbl-wrap{margin:0 -16px;padding:0 16px}
+  .hero-v{font-size:40px}
+  #kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #m-fermi{gap:8px}#m-fermi .kpi{padding:12px 10px}#m-fermi .kpi-v{font-size:18px}
+  .chart-box{height:220px}.chart-box.tall{height:260px}
+}
+/* niente scorrimento laterale durante il cambio pagina */
+.app{overflow-x:clip}
+@media (max-width:520px){#t-anni th{white-space:normal;vertical-align:bottom;line-height:1.2}#t-anni td{padding-left:2px;padding-right:2px}#t-anni{font-size:12px}}
