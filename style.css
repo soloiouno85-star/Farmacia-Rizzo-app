@@ -14,12 +14,11 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#0B110E; --card:#121A16; --card-2:#17201B; --ink:#E9F0EC; --ink-2:#C5D1CA; --muted:#8C9C93; --line:#222D27; --line-2:#1B2520;
+  :root{ --bg:#000000; --card:#0E1411; --card-2:#141C18; --ink:#E9F0EC; --ink-2:#C5D1CA; --muted:#8C9C93; --line:#222D27; --line-2:#1B2520;
     --brand:#1FB765; --brand-2:#34CB7A; --brand-soft:#123222; --brand-ink:#86E0AE; --up:#3CCB7E; --up-soft:#123222; --down:#FF6B5E; --down-soft:#3A1714;
     --warn:#F2C35B; --warn-soft:#3A2E10;
     --shadow-sm:none; --shadow:0 0 0 1px rgba(255,255,255,.02); --shadow-lg:0 18px 40px -12px rgba(0,0,0,.6);
     color-scheme: dark; }
-  .login-logo,.splash img{ background:#fff; border-radius:12px; padding:6px 10px; }
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -114,12 +113,9 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 /* Hero */
 .hero{position:relative;overflow:hidden;color:#fff;border:0;padding:22px 20px 20px;box-shadow:var(--shadow-lg);
   background:
-    radial-gradient(420px 220px at 100% 0%, rgba(52,203,122,.45), transparent 65%),
-    radial-gradient(300px 200px at 0% 110%, rgba(0,0,0,.25), transparent 70%),
-    linear-gradient(140deg,#0E9B50 0%,#0A7A3D 55%,#06552B 100%)}
-.hero::before{content:"";position:absolute;inset:0;opacity:.12;pointer-events:none;
-  background-image:linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px);background-size:28px 28px;
-  -webkit-mask-image:radial-gradient(ellipse at 85% 10%,#000 0%,transparent 60%);mask-image:radial-gradient(ellipse at 85% 10%,#000 0%,transparent 60%)}
+    radial-gradient(120% 130% at 100% 0%, rgba(74,214,142,.42) 0%, rgba(74,214,142,.12) 40%, transparent 68%),
+    radial-gradient(90% 120% at 0% 100%, rgba(3,60,33,.45) 0%, transparent 70%),
+    linear-gradient(155deg,#129A53 0%,#0B8246 55%,#086A39 100%)}
 .hero-k{display:flex;align-items:center;gap:8px;font-size:12px;opacity:.9;font-weight:600;letter-spacing:.08em;text-transform:uppercase;position:relative}
 .hero-dot{width:8px;height:8px;border-radius:50%;background:#B6F5D1;box-shadow:0 0 0 4px rgba(182,245,209,.25)}
 .hero-v{position:relative;font-size:clamp(36px,9vw,48px);font-weight:800;letter-spacing:-.035em;margin:8px 0 10px;font-variant-numeric:tabular-nums;line-height:1.05}
@@ -253,7 +249,6 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 
 /* logo intestazione (v14): logo orizzontale trasparente, più grande e leggibile */
 .top-logo{height:40px;width:auto;flex:none;display:block;background:none!important;padding:0!important;border-radius:0!important}
-@media (prefers-color-scheme: dark){.top-logo{filter:brightness(1.25) saturate(1.1)}}
 @media (max-width:699px){
   .topbar{flex-wrap:wrap;row-gap:6px}
   .top-logo{order:1}
@@ -432,3 +427,16 @@ section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
 .spark{overflow:visible}
 #scad-card .card-h h2{min-width:0;flex:1}
 #scad-card .period.mini{flex:none}
+
+/* marchio (v30): stesso caduceo e stesso carattere dell'icona */
+.top-logo,.login-logo{color:var(--brand)}
+.top-logo{height:42px;max-width:62vw}
+@media (max-width:520px) and (max-height:760px){.top-logo{height:39px}}
+.login-logo{width:250px;max-width:85%;height:auto}
+/* nero vero per lo schermo AMOLED */
+@media (prefers-color-scheme: dark){
+  .views,.topbar{background:#000}
+  .hero{box-shadow:none;background:
+    radial-gradient(120% 130% at 100% 0%, rgba(60,200,128,.30) 0%, transparent 62%),
+    linear-gradient(155deg,#0E7F45 0%,#0A673A 55%,#07502C 100%)}
+}
