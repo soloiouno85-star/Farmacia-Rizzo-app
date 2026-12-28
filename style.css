@@ -440,3 +440,8 @@ section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
     radial-gradient(120% 130% at 100% 0%, rgba(60,200,128,.30) 0%, transparent 62%),
     linear-gradient(155deg,#0E7F45 0%,#0A673A 55%,#07502C 100%)}
 }
+
+/* schermo intero (v31): niente banda di sistema in alto, si tiene libero solo lo spazio della fotocamera */
+@media (display-mode: fullscreen){
+  .topbar{padding-top:max(8px,calc(env(safe-area-inset-top) + 4px))}
+}
