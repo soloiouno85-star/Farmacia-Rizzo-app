@@ -1,5 +1,5 @@
-const C = 'fr-shell-v22';
-const SHELL = ['./', 'index.html', 'style.css?v=22', 'app.js?v=22', 'manifest.webmanifest', 'icons/logo.png', 'icons/logo-top.png', 'icons/icon-192.png?v=3', 'vendor/supabase.js', 'vendor/chart.umd.js'];
+const C = 'fr-shell-v23';
+const SHELL = ['./', 'index.html', 'style.css?v=23', 'app.js?v=23', 'manifest.webmanifest', 'icons/logo.png', 'icons/logo-top.png', 'icons/icon-192.png?v=3', 'vendor/supabase.js', 'vendor/chart.umd.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

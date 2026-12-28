@@ -302,6 +302,14 @@ function animateNumbers() {
   $$('#h-sub b').forEach((el, i) => countUp(el, 'hs' + i));
   $$('#goal-a b').forEach((el) => countUp(el, 'ga'));
 }
+function animateList(sel, prefix) {
+  $$(sel).slice(0, 40).forEach((el, i) => countUp(el, prefix + i));
+}
+function animateOther() {
+  animateList('#scad .scad-tot, #scad .riep-grid b, #scad .pval', 'sc');
+  animateList('#view-prod .pval', 'pr');
+  animateList('#o-riep .riep-grid b', 'or');
+}
 const pz = (o) => o.pz_farmaci + o.pz_parafarmaci + o.pz_otc + o.pz_sop + o.pz_omeo;
 function bars(sel, items, tot) {
   const it = items.filter(([, a, b]) => a || b);
@@ -464,6 +472,7 @@ async function renderScad(force) {
   if (car) { const c = new Date(car); h += ` Scadenziario letto il ${c.getDate()} ${MESI3[c.getMonth()]} alle ${String(c.getHours()).padStart(2, '0')}:${String(c.getMinutes()).padStart(2, '0')}.`; }
   box.innerHTML = h + '</p>';
   const more = $('#s-more'); if (more) more.onclick = () => { SC.open = !SC.open; renderScad(); };
+  animateOther();
 }
 function bindScad() {
   $('#s-prev').addEventListener('click', () => { SC.mese = new Date(SC.mese.getFullYear(), SC.mese.getMonth() - 1, 1); SC.open = false; renderScad(); });
@@ -474,7 +483,7 @@ function bindFold() {
     c.classList.toggle('closed', c.dataset.open !== '1');
     const h = c.querySelector('.card-h'); h.setAttribute('role', 'button'); h.tabIndex = 0;
     const t = () => c.classList.toggle('closed');
-    h.addEventListener('click', t); h.addEventListener('keydown', (e) => { if (e.key === 'Enter') t(); });
+    h.addEventListener('click', (e) => { if (e.target.closest('button,.period,.seg')) return; t(); }); h.addEventListener('keydown', (e) => { if (e.key === 'Enter') t(); });
   });
 }
 function bindUI() {
@@ -644,11 +653,13 @@ async function renderProd() {
       s: `${P.ord === 'pezzi' ? eur0(r.importo) : int(r.pezzi) + ' pz'} · giac. ${r.giacenza ?? '—'}${r.margine_pct ? ' · marg. ' + pct(+r.margine_pct) : ''}${!P.grp ? ' · ' + esc(r.gruppo) : ''}`,
       d: pr.tipo ? dHtml(delta(+(P.ord === 'pezzi' ? r.pezzi : r.importo), +(P.ord === 'pezzi' ? r.pezzi_prec : r.importo_prec))) : '',
     })).join('') || '<div class="empty">Nessun prodotto.</div>';
+    animateOther();
     if (!pr.tipo || calo.error) { $('#p-calo').innerHTML = '<div class="empty">Serve un periodo di confronto: scegli "Ultimo mese".</div>'; return; }
     $('#p-calo').innerHTML = calo.data.map((r, i) => pRow(i + 1, r, {
       v: eur0(r.importo), s: `prima ${eur0(r.importo_prec)} · ${int(r.pezzi)} pz (prima ${int(r.pezzi_prec)}) · giac. ${r.giacenza ?? '—'}`,
       d: dHtml(delta(+r.importo, +r.importo_prec)),
     })).join('') || '<div class="empty">Nessun prodotto in forte calo. Bene!</div>';
+    animateOther();
   } catch (e) { $('#p-top').innerHTML = `<div class="empty">Errore: ${esc(e.message)}</div>`; }
 }
 
@@ -674,6 +685,7 @@ async function renderOrd() {
     if (rp.mancanti && rp.mancanti.length) h += '<h3 class="small muted">MANCANTI</h3>' + rp.mancanti.map((t) => `<p class="small">• ${esc(typeof t === 'string' ? t : t.prodotto)}</p>`).join('');
   }
   $('#o-riep').innerHTML = h;
+  animateOther();
   const g = d.giacenze || [];
   $('#o-lista').innerHTML = (g.length ? '<h3 class="small muted">CONTROLLO GIACENZE</h3>' : '') + g.map((r) => `<div class="pitem"><div class="prank">${int(r.da_ordinare)}</div><div class="pname">${esc(r.prodotto)}</div><div><span class="stato ${r.stato === 'URGENTE' ? 'URGENTE' : 'nuova'}">${esc(r.stato)}</span></div>
      <div class="psub">giac. ${int(r.giacenza)} · ${nf1.format(r.vendite_giorno)}/giorno${r.nota ? ' · ' + esc(r.nota) : ''}</div><div></div></div>`).join('');
