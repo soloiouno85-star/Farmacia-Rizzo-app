@@ -289,7 +289,7 @@ function countUp(el, key) {
   const pre = txt.slice(0, m.index), post = txt.slice(m.index + m[0].length);
   const t0 = performance.now(), dur = 700;
   const step = (t) => {
-    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4);
+    const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 4);
     el.textContent = pre + grp(from + (to - from) * e, dec) + post;
     if (k < 1) el._raf = requestAnimationFrame(step); else el.textContent = txt;
   };
@@ -500,12 +500,12 @@ function bindUI() {
   $$('.view-btn').forEach((b) => b.addEventListener('click', () => {
     $$('.view-btn').forEach((x) => x.classList.toggle('on', x === b));
     const v = b.dataset.view;
-    const ORDER = ['stat', 'prod', 'ord', 'trend'];
+    const ORDER = ['stat', 'prod', 'ord', 'trend', 'utile', 'mag'];
     const cur = ORDER.find((x) => !$('#view-' + x).hidden);
     if (cur === v) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     ORDER.forEach((x) => { $('#view-' + x).hidden = v !== x; });
     { const sec = $('#view-' + v); sec.classList.remove('in-l', 'in-r'); void sec.offsetWidth; sec.classList.add(ORDER.indexOf(v) > ORDER.indexOf(cur) ? 'in-r' : 'in-l'); }
-    if (v === 'trend') renderTrend(); else if (v === 'prod') renderProd(); else if (v === 'ord') renderOrd(); else render();
+    if (v === 'trend') renderTrend(); else if (v === 'utile') renderUtile(); else if (v === 'mag') renderMag(); else if (v === 'prod') renderProd(); else if (v === 'ord') renderOrd(); else render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }));
   $$('#trend-metric button').forEach((b) => b.addEventListener('click', () => {
@@ -513,7 +513,7 @@ function bindUI() {
   }));
   $('#refresh').addEventListener('click', async () => {
     const btn = $('#refresh'); btn.classList.add('spin');
-    try { await loadAll(true); S.anchor = lastDataDate(); render(); if (!$('#view-trend').hidden) renderTrend(); } catch (e) { alert('Aggiornamento non riuscito: ' + e.message); }
+    try { await loadAll(true); S.anchor = lastDataDate(); render(); if (!$('#view-trend').hidden) renderTrend(); if (!$('#view-utile').hidden) renderUtile(); if (!$('#view-mag').hidden) renderMag(); } catch (e) { alert('Aggiornamento non riuscito: ' + e.message); }
     btn.classList.remove('spin');
   });
   $('#logout').addEventListener('click', async () => { await sb.auth.signOut(); localStorage.removeItem(CACHE_KEY); location.reload(); });
@@ -661,6 +661,102 @@ async function renderProd() {
     })).join('') || '<div class="empty">Nessun prodotto in forte calo. Bene!</div>';
     animateOther();
   } catch (e) { $('#p-top').innerHTML = `<div class="empty">Errore: ${esc(e.message)}</div>`; }
+}
+
+
+// ---------- utile (margine meno costi fissi) ----------
+const U = { costi: null };
+async function loadCosti() {
+  if (U.costi) return U.costi;
+  const { data, error } = await sb.from('costi_fissi').select('*').eq('attivo', true).order('ordine');
+  if (error) throw error;
+  U.costi = data; return data;
+}
+function giorniApertura(y, m) {
+  let n = 0; const fine = new Date(y, m + 1, 0).getDate();
+  for (let d = 1; d <= fine; d++) { const dt = new Date(y, m, d); if (dt.getDay() !== 0 && !FESTE.includes(d + '-' + (m + 1))) n++; }
+  return n;
+}
+function giorniRimasti(L) {
+  const fine = new Date(L.getFullYear(), L.getMonth() + 1, 0); let n = 0;
+  for (let d = addDays(L, 1); d <= fine; d = addDays(d, 1)) if (d.getDay() !== 0 && !FESTE.includes(d.getDate() + '-' + (d.getMonth() + 1))) n++;
+  return n;
+}
+const sgn = (v) => (v < 0 ? '−' : '') + eur0(Math.abs(v));
+async function renderUtile() {
+  if (!S.rows.length) return;
+  let costi;
+  try { costi = await loadCosti(); } catch (e) { $('#u-sub').textContent = 'Costi non disponibili: ' + e.message; return; }
+  const C = costi.reduce((s, x) => s + +x.importo_mensile, 0);
+  const L = lastDataDate(), y = L.getFullYear(), m = L.getMonth();
+  const A = sumRange(new Date(y, m, 1), L);
+  const tot = giorniApertura(y, m), rim = giorniRimasti(L);
+  const mProj = A.giorni ? A.margine / A.giorni * (A.giorni + rim) : 0;
+  const utile = A.margine - C, uProj = mProj - C;
+  $('#u-k').textContent = 'Utile stimato · ' + MESI[m];
+  $('#u-utile').textContent = sgn(utile);
+  $('#u-delta').innerHTML = A.giorni ? `${uProj >= 0 ? '▲' : '▼'} Proiezione a fine mese ${sgn(uProj)}` : 'nessun dato per questo mese';
+  $('#u-sub').innerHTML = `<span>Margine finora <b>${eur0(A.margine)}</b></span><span>Costi fissi del mese <b>${eur0(C)}</b></span>`;
+  // copertura costi
+  const cop = C ? A.margine / C * 100 : 0;
+  $('#be-pct').textContent = nf1.format(cop) + '%';
+  $('#be-fill').style.width = Math.min(100, cop) + '%';
+  $('#be-a').innerHTML = `<b>${eur0(A.margine)}</b> di margine`;
+  $('#be-b').textContent = 'su ' + eur0(C) + ' di costi';
+  const bp = $('#be-proj');
+  if (cop >= 100) { bp.className = 'goal-proj'; bp.textContent = `Costi del mese coperti: da qui in poi è utile (${sgn(utile)} finora).`; }
+  else { bp.className = 'goal-proj low'; bp.textContent = `Mancano ${eur0(C - A.margine)} di margine per coprire i costi del mese · ${rim} giorni di apertura rimasti`; }
+  // tabella pareggio
+  const mgPct = A.ricavi ? A.margine / A.ricavi : 0;
+  let cum = 0, ggPar = null;
+  for (const r of S.rows) { if (r.data < iso(new Date(y, m, 1))) continue; if (r.data > iso(L)) break; cum += r.margine; if (cum >= C && !ggPar) { const d = parse(r.data); ggPar = `${d.getDate()} ${MESI[d.getMonth()]}`; } }
+  let h = '<tr><th>Voce</th><th>Valore</th></tr>';
+  h += `<tr><td>Margine al giorno per pareggiare</td><td>${eur0(div(C, tot))}</td></tr>`;
+  h += `<tr><td>Margine medio al giorno finora</td><td>${eur0(div(A.margine, A.giorni))}</td></tr>`;
+  h += `<tr><td>Ricavi del mese per pareggiare</td><td>${mgPct ? eur0(C / mgPct) : '—'}</td></tr>`;
+  h += `<tr><td>Ricavi fatti finora</td><td>${eur0(A.ricavi)}</td></tr>`;
+  h += `<tr><td>Giorno del pareggio</td><td>${ggPar || 'non ancora raggiunto'}</td></tr>`;
+  h += `<tr><td>Giorni di apertura (fatti / totali)</td><td>${A.giorni} / ${tot}</td></tr>`;
+  $('#t-be').innerHTML = h;
+  // ultimi 12 mesi
+  const labels = [], vals = [], cols = [];
+  let th = '<tr><th>Mese</th><th>Margine</th><th>Costi</th><th>Utile</th></tr>';
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(y, m - i, 1); let e = new Date(d.getFullYear(), d.getMonth() + 1, 0); const parz = e > L; if (parz) e = L;
+    const s = sumRange(d, e); if (!s.giorni) continue;
+    const ut = s.margine - C;
+    labels.push(`${MESI3[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`); vals.push(Math.round(ut));
+    cols.push(ut >= 0 ? (parz ? css('--brand') + '88' : css('--brand')) : css('--down'));
+    th += `<tr><td>${MESI3[d.getMonth()]} ${d.getFullYear()}${parz ? ' <span class="muted small">(in corso)</span>' : ''}</td><td>${eur0(s.margine)}</td><td>${eur0(C)}</td><td class="${ut >= 0 ? 'u-pos' : 'u-neg'}">${sgn(ut)}</td></tr>`;
+  }
+  // la tabella parte dal mese piu' recente
+  const rowsT = th.split('</tr>').filter(Boolean); const head = rowsT.shift();
+  $('#t-utile').innerHTML = head + '</tr>' + rowsT.reverse().join('</tr>') + '</tr>';
+  if (window.Chart) chart('chart-utile', { type: 'bar', data: { labels, datasets: [{ label: 'Utile stimato', data: vals, backgroundColor: cols, borderRadius: 8, borderSkipped: false, maxBarThickness: 28 }] }, options: baseOpts(eur0) });
+  // costi
+  $('#u-costi-tot').textContent = eur0(C) + ' al mese';
+  $('#u-costi').innerHTML = costi.map((x) => `<div class="pitem"><div class="pname" style="grid-column:1/3">${esc(x.voce)}</div><div class="pval">${eur(+x.importo_mensile)}</div>${x.nota ? `<div class="psub" style="grid-column:1/-1">${esc(x.nota)}</div>` : ''}</div>`).join('');
+  countUp($('#u-utile'), 'u0'); $$('#u-sub b').forEach((el, i) => countUp(el, 'us' + i)); countUp($('#be-pct'), 'ube');
+}
+
+// ---------- magazzino ----------
+async function renderMag() {
+  const { data: d, error } = await sb.rpc('magazzino_riepilogo');
+  if (error || !d) { $('#m-sub').textContent = 'Magazzino non disponibile: ' + (error ? error.message : ''); return; }
+  $('#m-val').textContent = eur0(d.tot.val_costo);
+  $('#m-sub').innerHTML = `<span>A prezzo di vendita <b>${eur0(d.tot.val_vendita)}</b></span><span><b>${int(d.tot.n)}</b> prodotti</span>`;
+  const ag = d.aggiornato ? new Date(d.aggiornato) : null;
+  if (ag) { const hm = `${String(ag.getHours()).padStart(2, '0')}:${String(ag.getMinutes()).padStart(2, '0')}`; const oggi = new Date(); const stesso = ag.toDateString() === oggi.toDateString(); $('#m-agg').textContent = `Giacenze lette ${stesso ? 'oggi' : ag.getDate() + ' ' + MESI3[ag.getMonth()]} alle ${hm}`; }
+  const F = { da6a12: ['Fermi da 6 a 12 mesi'], oltre12: ['Fermi da oltre 12 mesi'], mai: ['Mai venduti'] };
+  $('#m-fermi').innerHTML = ['oltre12', 'da6a12', 'mai'].map((k) => { const f = (d.fermi || []).find((x) => x.fascia === k) || { n: 0, val: 0 }; return `<div class="kpi"><div class="kpi-k">${F[k][0]}</div><div class="kpi-v">${eur0(f.val)}</div><div class="kpi-d"><span class="muted small">${int(f.n)} prodotti</span></div></div>`; }).join('');
+  const es = d.esaurimento || [];
+  $('#m-n-es').textContent = es.length ? es.length + ' prodotti' : '';
+  $('#m-esaur').innerHTML = es.map((r) => `<div class="pitem"><div class="prank">${int(r.da_ordinare)}</div><div class="pname">${esc(r.descrizione)}</div><div class="pval">${int(r.giac)} pz</div>
+    <div class="psub">${nf1.format(+r.vgg)}/giorno${r.cop !== null && r.cop !== undefined ? ' · scorta per ' + nf1.format(+r.cop) + ' gg' : ''} · ${esc(r.ditta || '')}</div><div class="psub2"><span class="stato ${+r.giac === 0 ? 'URGENTE' : 'nuova'}">${+r.giac === 0 ? 'esaurito' : 'sotto 3 giorni'}</span></div></div>`).join('') || '<div class="empty">Nessun prodotto in esaurimento.</div>';
+  const ft = d.fermi_top || [];
+  $('#m-fermi-top').innerHTML = ft.map((r, i) => `<div class="pitem"><div class="prank">${i + 1}</div><div class="pname">${esc(r.descrizione)}</div><div class="pval">${eur0(r.val)}</div>
+    <div class="psub">${int(r.giac)} pz · costo ${eur(+r.costo)} · prezzo ${eur(+r.prezzo)} · ${r.ult_vendita ? 'ultima vendita ' + r.ult_vendita.split('-').reverse().join('/') : 'mai venduto'}</div><div class="psub2">${esc(r.ditta || '')}</div></div>`).join('') || '<div class="empty">Nessun prodotto fermo.</div>';
+  countUp($('#m-val'), 'mv'); $$('#m-sub b').forEach((el, i) => countUp(el, 'ms' + i)); $$('#m-fermi .kpi-v').forEach((el, i) => countUp(el, 'mf' + i));
 }
 
 // ---------- ordini e richieste ----------

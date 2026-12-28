@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
@@ -58,6 +58,8 @@
     <button class="view-btn" data-view="prod" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Prodotti</span></button>
     <button class="view-btn" data-view="ord" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6M9 4a2 2 0 0 0-2 2H5v15h14V6h-2a2 2 0 0 0-2-2M9 4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ordini</span></button>
     <button class="view-btn" data-view="trend" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8M15 7h6v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Andamento</span></button>
+    <button class="view-btn" data-view="utile" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M16.5 7.5C15.5 6.3 14 5.7 12 5.7c-2.4 0-4 1.1-4 2.8 0 4.2 8.2 2.2 8.2 6.3 0 1.7-1.7 2.8-4.2 2.8-1.9 0-3.5-.7-4.4-1.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Utile</span></button>
+    <button class="view-btn" data-view="mag" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12M3 21h18M8 21v-6h8v6M8 12h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Magazzino</span></button>
   </nav>
 
   <!-- VISTA STATISTICHE -->
@@ -235,10 +237,65 @@
   </section>
 
   <footer class="foot muted small">Dati da WinFarm · aggiornati ogni ora, lun–sab 9–20</footer>
+
+  <!-- VISTA UTILE -->
+  <section id="view-utile" hidden>
+    <div class="hero card">
+      <div class="hero-k"><span class="hero-dot"></span><span id="u-k">Utile stimato</span></div>
+      <div class="hero-v" id="u-utile">—</div>
+      <div class="hero-d" id="u-delta"></div>
+      <div class="hero-sub" id="u-sub"></div>
+    </div>
+    <div class="card goal be" id="be">
+      <div class="goal-h"><span class="goal-t">Costi fissi coperti</span><span class="goal-pct" id="be-pct"></span></div>
+      <div class="goal-bar"><i id="be-fill"></i></div>
+      <div class="goal-row"><span id="be-a"></span><span id="be-b"></span></div>
+      <div class="goal-proj" id="be-proj"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Punto di pareggio</h2></div>
+      <table class="tbl" id="t-be"></table>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Utile mese per mese</h2></div>
+      <div class="chart-box"><canvas id="chart-utile"></canvas></div>
+    </div>
+    <div class="card fold" data-open="1">
+      <div class="card-h"><h2>Ultimi 12 mesi</h2></div>
+      <div class="tbl-wrap"><table class="tbl" id="t-utile"></table></div>
+    </div>
+    <div class="card fold">
+      <div class="card-h"><h2>Costi fissi considerati</h2><span class="muted small" id="u-costi-tot"></span></div>
+      <div id="u-costi" class="plist"></div>
+      <p class="muted small" style="margin:10px 0 0">È una stima: margine operativo di WinFarm meno i costi fissi indicati. Non comprende imposte, contributi dei dipendenti e dei soci oltre l'ENPAF, noleggi, interessi del fido e consulenze. Gli stipendi sono al netto.</p>
+    </div>
+  </section>
+
+  <!-- VISTA MAGAZZINO -->
+  <section id="view-mag" hidden>
+    <div class="hero card">
+      <div class="hero-k"><span class="hero-dot"></span>Valore del magazzino</div>
+      <div class="hero-v" id="m-val">—</div>
+      <div class="hero-d" id="m-agg"></div>
+      <div class="hero-sub" id="m-sub"></div>
+    </div>
+    <div class="kpis" id="m-fermi"></div>
+    <div class="card fold" data-open="1">
+      <div class="card-h"><h2>Da riordinare</h2><span class="muted small" id="m-n-es"></span></div>
+      <div id="m-esaur" class="plist"></div>
+      <p class="muted small" style="margin:10px 0 0">Prodotti che vendono almeno un pezzo ogni 3 giorni e hanno meno di 3 giorni di scorta. L'elenco è indicativo: non tiene conto delle regole d'ordine (EG, acquisti diretti dalle aziende, celiaci).</p>
+    </div>
+    <div class="card fold" data-open="1">
+      <div class="card-h"><h2>Fermi da smaltire</h2><span class="muted small">per capitale immobilizzato</span></div>
+      <div id="m-fermi-top" class="plist"></div>
+      <p class="muted small" style="margin:10px 0 0">Prodotti in magazzino senza vendite da oltre 12 mesi (o mai venduti), in ordine di costo bloccato.</p>
+    </div>
+  </section>
+
 </main>
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/chart.umd.js"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

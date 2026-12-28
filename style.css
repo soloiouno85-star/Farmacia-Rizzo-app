@@ -72,7 +72,7 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 .icon-btn.spin svg{animation:spin 1s linear infinite} @keyframes spin{to{transform:rotate(360deg)}}
 
 /* Navigazione: barra in basso su telefono, schede in alto su schermo grande */
-.views{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;
+.views{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:0;
   padding:4px 8px calc(4px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 88%,transparent);
   -webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px);border-top:1px solid var(--line)}
 .view-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;padding:6px 2px;border-radius:14px;font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;transition:color .15s}
@@ -350,3 +350,12 @@ section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
 .tbl tr{animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
 .riep-grid b{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion: reduce){.plist .pitem,.tbl tr{animation:none!important}}
+
+/* 6 schede in basso */
+@media (max-width:759px){
+  .view-btn{font-size:10px;letter-spacing:-.01em}
+  .view-btn svg{padding:4px 9px}
+}
+.be{cursor:default}
+.u-pos{color:var(--up)}.u-neg{color:var(--down)}
+.tbl td.u-pos,.tbl td.u-neg{font-weight:700}
