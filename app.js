@@ -936,3 +936,15 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {});
 }
 bindUI(); bindOrd(); bindGoal(); bindLogin(); start();
+
+// ---------- schermo intero ----------
+// A Fold aperto Android lascia la barra di sistema grigia: al primo tocco l'app installata passa a schermo intero (il browser lo permette solo dopo un tocco).
+(() => {
+  const mm = (m) => window.matchMedia && matchMedia(`(display-mode: ${m})`).matches;
+  if (!document.documentElement.requestFullscreen) return;
+  document.addEventListener('click', (e) => {
+    if (document.fullscreenElement || mm('fullscreen') || !(mm('standalone') || mm('minimal-ui'))) return;
+    if (e.target.closest && e.target.closest('input,textarea,select,#goal')) return; // non disturbare la tastiera e la finestra dell'obiettivo
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  });
+})();

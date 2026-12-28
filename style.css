@@ -445,3 +445,5 @@ section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
 @media (display-mode: fullscreen){
   .topbar{padding-top:max(8px,calc(env(safe-area-inset-top) + 4px))}
 }
+/* il cerchietto dello stato non deve essere tagliato a sinistra */
+.top-upd b{padding-left:4px}
