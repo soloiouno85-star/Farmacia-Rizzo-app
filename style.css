@@ -425,3 +425,10 @@ section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
 .goal-bar i,.bar-fill{background:linear-gradient(90deg,var(--accent),var(--accent-2))}
 /* apertura */
 .splash img,.login .splash img{width:112px;background:none!important;padding:0!important;border-radius:0!important}
+
+/* mini linee nei riquadri (v29) */
+.kpi-d{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px}
+.mini{flex:0 1 64px;min-width:24px;height:22px;color:var(--muted);opacity:.85;overflow:visible}
+.spark{overflow:visible}
+#scad-card .card-h h2{min-width:0;flex:1}
+#scad-card .period.mini{flex:none}

@@ -144,7 +144,28 @@ function sparkline(r) {
   el.innerHTML = `<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
     <polygon points="0,${H} ${pts.join(' ')} ${W},${H}" fill="url(#sg)"/>
     <polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".9"/>
-    <circle cx="${lx}" cy="${ly}" r="3.5" fill="#fff"/>`;
+    <path d="M${lx} ${ly}h.01" stroke="#fff" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+}
+// mini linee nei riquadri: ultimi 14 giorni, 12 settimane, 12 mesi o 6 anni fino al periodo scelto (il periodo in corso, incompleto, resta fuori)
+function periodiPrima() {
+  const m = S.mode, out = [];
+  if (m === 'giorno') {
+    const s = iso(S.anchor); return S.rows.filter((x) => x.data <= s).slice(-14).map((x) => ({ ...x, giorni: 1 }));
+  }
+  const N = m === 'anno' ? 6 : 12, d = S.anchor;
+  for (let i = N; i >= 0; i--) {
+    const an = m === 'settimana' ? addDays(d, -7 * i) : m === 'mese' ? new Date(d.getFullYear(), d.getMonth() - i, 1) : new Date(d.getFullYear() - i, 0, 1);
+    const q = range(m, an); if (q.parziale) continue;
+    const s = sumRange(q.a, q.b); if (s.giorni) out.push(s);
+  }
+  return out.slice(-N);
+}
+function miniLine(v) {
+  v = v.filter((x) => isFinite(x)); if (v.length < 3) return '';
+  const mx = Math.max(...v), mn = Math.min(...v); if (mx - mn < Math.abs(mx) * 0.005) return '';
+  const p = v.map((x, i) => `${(2 + i / (v.length - 1) * 56).toFixed(1)},${(19 - (x - mn) / (mx - mn) * 16).toFixed(1)}`);
+  const u = p[p.length - 1].split(',');
+  return `<svg class="mini" viewBox="0 0 60 22" preserveAspectRatio="none" aria-hidden="true"><polyline points="${p.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M${u[0]} ${u[1]}h.01" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 // ---------- obiettivo del mese ----------
@@ -208,15 +229,16 @@ function render() {
 
   // kpi
   const k = [
-    ['Clienti', int(A.clienti), delta(A.clienti, B.clienti)],
-    ['Scontrino medio', eur(div(A.ricavi, A.clienti)), delta(div(A.ricavi, A.clienti), div(B.ricavi, B.clienti))],
-    ['Vendite', int(A.vendite), delta(A.vendite, B.vendite)],
-    ['Ricette', int(A.ricette), delta(A.ricette, B.ricette)],
-    ['Margine operativo', eur0(A.margine), delta(A.margine, B.margine)],
-    A.giorni > 1 ? ['Media al giorno', eur0(div(A.ricavi, A.giorni)), delta(div(A.ricavi, A.giorni), div(B.ricavi, B.giorni))]
-                 : ['Pezzi venduti', int(pz(A)), delta(pz(A), pz(B))],
+    ['Clienti', int(A.clienti), delta(A.clienti, B.clienti), (o) => o.clienti],
+    ['Scontrino medio', eur(div(A.ricavi, A.clienti)), delta(div(A.ricavi, A.clienti), div(B.ricavi, B.clienti)), (o) => div(o.ricavi, o.clienti)],
+    ['Vendite', int(A.vendite), delta(A.vendite, B.vendite), (o) => o.vendite],
+    ['Ricette', int(A.ricette), delta(A.ricette, B.ricette), (o) => o.ricette],
+    ['Margine operativo', eur0(A.margine), delta(A.margine, B.margine), (o) => o.margine],
+    A.giorni > 1 ? ['Media al giorno', eur0(div(A.ricavi, A.giorni)), delta(div(A.ricavi, A.giorni), div(B.ricavi, B.giorni)), (o) => div(o.ricavi, o.giorni)]
+                 : ['Pezzi venduti', int(pz(A)), delta(pz(A), pz(B)), pz],
   ];
-  $('#kpis').innerHTML = k.map(([l, v, dd]) => `<div class="kpi"><div class="kpi-k">${l}</div><div class="kpi-v">${v}</div><div class="kpi-d">${dHtml(dd)}</div></div>`).join('');
+  const storia = periodiPrima();
+  $('#kpis').innerHTML = k.map(([l, v, dd, f]) => `<div class="kpi"><div class="kpi-k">${l}</div><div class="kpi-v">${v}</div><div class="kpi-d">${dHtml(dd)}${miniLine(storia.map(f))}</div></div>`).join('');
 
   // riepilogo stile WinFarm
   const extra = (o) => o.dpc + o.servizi;
@@ -327,10 +349,15 @@ function baseOpts(fmtY) {
   return {
     responsive: true, maintainAspectRatio: false, animation: { duration: 700, easing: 'easeOutQuart' },
     interaction: { mode: 'index', intersect: false },
-    plugins: { legend: { labels: { color: tick, boxWidth: 10, boxHeight: 10, usePointStyle: true } },
-      tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtY(c.parsed.y)}` } } },
-    scales: { x: { grid: { display: false }, ticks: { color: tick, maxRotation: 0, autoSkipPadding: 8 } },
-      y: { grid: { color: grid }, border: { display: false }, ticks: { color: tick, callback: (v) => (Math.abs(v) >= 1000 ? nf0.format(v / 1000) + 'k' : nf0.format(v)) } } },
+    plugins: { legend: { display: (c) => c.chart.data.datasets.filter((d) => d.label !== 'Chiuso').length > 1, align: 'start',
+        labels: { color: tick, boxWidth: 7, boxHeight: 7, padding: 14, usePointStyle: true, pointStyle: 'circle', filter: (i) => i.text !== 'Chiuso', sort: (a, b) => a.datasetIndex - b.datasetIndex } },
+      tooltip: { itemSort: (a, b) => a.datasetIndex - b.datasetIndex, titleFont: { size: 12, weight: '600' }, bodyFont: { size: 13, weight: '600' }, usePointStyle: true, boxPadding: 5,
+        callbacks: { label: (c) => `${c.dataset.label}: ${fmtY(c.parsed.y)}`,
+          footer: (it) => { // differenza con l'anno prima
+            const v = it.filter((c) => c.dataset.label !== 'Chiuso' && c.parsed.y).sort((a, b) => a.datasetIndex - b.datasetIndex); if (v.length !== 2) return '';
+            const d = (v[0].parsed.y / v[1].parsed.y - 1) * 100; return `${d >= 0 ? '▲ +' : '▼ −'}${nf1.format(Math.abs(d))}%`; } } } },
+    scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: tick, maxRotation: 0, autoSkipPadding: 8 } },
+      y: { grid: { color: grid, drawTicks: false }, border: { display: false, dash: [3, 4] }, ticks: { color: tick, maxTicksLimit: 5, padding: 6, callback: (v) => (Math.abs(v) >= 1000 ? nf0.format(v / 1000) + 'k' : nf0.format(v)) } } },
   };
 }
 if (window.Chart) { Chart.defaults.font.family = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; Chart.defaults.font.size = 11; Chart.defaults.plugins.tooltip.padding = 10; Chart.defaults.plugins.tooltip.cornerRadius = 10; Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(15,26,20,.92)'; }
@@ -366,17 +393,17 @@ function drawPeriodChart(r) {
     opt.plugins.tooltip.callbacks.label = (c) => (c.dataset.label === 'Chiuso' ? 'Chiuso / nessun incasso' : `${c.dataset.label}: ${eur(c.parsed.y)}`);
     opt.plugins.tooltip.filter = (c) => c.dataset.label !== 'Chiuso' || c.parsed.y !== null;
     chart('chart', { type: 'bar', data: { labels, datasets: [
-      { type: 'bar', label: 'Chiuso', data: ghost, backgroundColor: '#9AA5A033', borderRadius: 8, borderSkipped: false, maxBarThickness: 28 },
-      { type: 'bar', label: 'Ricavi', data: cur, backgroundColor: cur.map((_, i) => (sel < 0 || i === sel ? brand : brand + '66')), borderRadius: 8, borderSkipped: false, maxBarThickness: 28 },
-      { type: 'line', label: 'Anno scorso (stesso giorno sett.)', data: prev, borderColor: '#9AA5A0', backgroundColor: '#9AA5A0', borderWidth: 2, pointRadius: 0, tension: 0.3, spanGaps: true },
+      { type: 'bar', label: 'Chiuso', data: ghost, backgroundColor: '#9AA5A033', borderRadius: 6, borderSkipped: false, maxBarThickness: 28 },
+      { type: 'bar', label: 'Ricavi', data: cur, backgroundColor: cur.map((_, i) => (sel < 0 || i === sel ? brand : brand + '66')), borderRadius: 6, borderSkipped: false, maxBarThickness: 28 },
+      { type: 'line', label: 'Anno scorso', data: prev, borderColor: '#8E9A94', backgroundColor: '#8E9A94', borderDash: [4, 4], borderWidth: 1.5, order: -1, pointHoverRadius: 4, pointRadius: 0, tension: 0.3, spanGaps: true },
     ] }, options: opt });
   } else {
     const y = r.a.getFullYear();
     const m = (yy) => Array.from({ length: 12 }, (_, i) => { const s = sumRange(new Date(yy, i, 1), new Date(yy, i + 1, 0)); return s.giorni ? s.ricavi : null; });
     $('#chart-title').textContent = 'Ricavi mese per mese';
     chart('chart', { type: 'bar', data: { labels: MESI3, datasets: [
-      { label: String(y), data: m(y), backgroundColor: brand, borderRadius: 8, borderSkipped: false, maxBarThickness: 26 },
-      { label: String(y - 1), data: m(y - 1), backgroundColor: '#B9C4BE', borderRadius: 8, borderSkipped: false, maxBarThickness: 26 },
+      { label: String(y), data: m(y), backgroundColor: brand, borderRadius: 6, borderSkipped: false, maxBarThickness: 26 },
+      { type: 'line', label: String(y - 1), data: m(y - 1), borderColor: '#8E9A94', backgroundColor: '#8E9A94', borderDash: [4, 4], borderWidth: 1.5, order: -1, pointRadius: 0, pointHoverRadius: 4, tension: 0.3 },
     ] }, options: baseOpts(eur0) });
   }
 }
@@ -397,8 +424,8 @@ function renderTrend() {
   }
   const brand = css('--brand') || '#0A8F47';
   chart('chart-mesi', { type: 'line', data: { labels, datasets: [
-    { label: 'Ultimi 24 mesi', data: cur, borderColor: brand, backgroundColor: brand + '22', fill: true, tension: 0.35, borderWidth: 3, pointRadius: 3, pointBackgroundColor: brand },
-    { label: 'Anno prima', data: prev, borderColor: '#9AA5A0', borderDash: [5, 4], tension: 0.35, borderWidth: 2, pointRadius: 0 },
+    { label: 'Ultimi 24 mesi', data: cur, borderColor: brand, backgroundColor: brand + '22', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: brand },
+    { label: 'Anno prima', data: prev, borderColor: '#8E9A94', backgroundColor: '#8E9A94', borderDash: [4, 4], tension: 0.35, borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4 },
   ] }, options: baseOpts(fmt) });
 
   // anni
@@ -792,7 +819,7 @@ async function renderUtile() {
   $('#u-chart-t').textContent = U_TIT[mode][0];
   $('#u-tab-t').textContent = U_TIT[mode][1];
   $('#t-utile').innerHTML = '<tr><th>Periodo</th><th>Margine</th><th>Costi</th><th>Utile</th></tr>' + righe.reverse().join('');
-  if (window.Chart) chart('chart-utile', { type: 'bar', data: { labels, datasets: [{ label: 'Utile stimato', data: vals, backgroundColor: cols, borderRadius: 8, borderSkipped: false, maxBarThickness: 28 }] }, options: baseOpts(eur0) });
+  if (window.Chart) chart('chart-utile', { type: 'bar', data: { labels, datasets: [{ label: 'Utile stimato', data: vals, backgroundColor: cols, borderRadius: 6, borderSkipped: false, maxBarThickness: 28 }] }, options: baseOpts(eur0) });
   // costi
   $('#u-costi-tot').textContent = eur0(C) + ' al mese';
   $('#u-costi').innerHTML = costi.map((x) => `<div class="pitem"><div class="pname" style="grid-column:1/3">${esc(x.voce)}</div><div class="pval">${eur(+x.importo_mensile)}</div>${x.nota ? `<div class="psub" style="grid-column:1/-1">${esc(x.nota)}</div>` : ''}</div>`).join('');
