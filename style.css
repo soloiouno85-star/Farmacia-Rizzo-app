@@ -1,3 +1,5 @@
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Manrope;src:url(fonts/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
 /* Farmacia Rizzo – v10 design */
 :root{
   --brand:#0B8A47; --brand-2:#12A75A; --brand-soft:#E8F5EE; --brand-ink:#05592C; --brand-deep:#063D22;
@@ -398,3 +400,28 @@ section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
 /* niente scorrimento laterale durante il cambio pagina */
 .app{overflow-x:clip}
 @media (max-width:520px){#t-anni th{white-space:normal;vertical-align:bottom;line-height:1.2}#t-anni td{padding-left:2px;padding-right:2px}#t-anni{font-size:12px}}
+
+/* ---------- STILE (v28): numeri in Manrope, icone piene quando attive, verde solo per marchio e risultati positivi ---------- */
+:root{--num:Manrope,var(--font);--accent:#2F6BD8;--accent-2:#5A93F2;--neutral:#EEF1F3;--neutral-ink:#33413A;--sel:#1D2A23;--sel-ink:#fff;--nav-on:var(--brand-soft)}
+@media (prefers-color-scheme: dark){:root{--accent:#5B95F5;--accent-2:#86B3FF;--neutral:#1D2723;--neutral-ink:#D3DDD7;--sel:#DDE7E1;--sel-ink:#0F1A14}}
+.hero-v,.kpi-v,.goal-pct,.scad-tot,.riep-grid b,.pval{font-family:var(--num)}
+.hero-v{font-weight:800;letter-spacing:-.045em;word-spacing:.1em}
+.kpi-v{font-weight:800;letter-spacing:-.035em;word-spacing:.08em}
+.goal-pct,.scad-tot,.riep-grid b{font-weight:800}
+/* icone */
+.view-btn .i-f{display:none}
+.view-btn.on .i-o{display:none}
+.view-btn.on .i-f{display:inline}
+/* titoletti senza maiuscolo */
+.hero-k,.goal-h{text-transform:none;letter-spacing:0;font-size:13.5px}
+.hero-k{opacity:.95}
+.goal-h{color:var(--ink-2);gap:10px}
+/* neutri al posto del verde dove non indica un risultato */
+.chip.on{background:var(--sel);border-color:var(--sel);color:var(--sel-ink)}
+.chip:hover{border-color:var(--muted)}
+.tbl tr.tot td{background:var(--neutral);color:var(--ink)}
+.prank{background:var(--neutral);color:var(--neutral-ink)}
+#p-top .pitem:nth-child(-n+3) .prank{background:var(--sel);color:var(--sel-ink)}
+.goal-bar i,.bar-fill{background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+/* apertura */
+.splash img,.login .splash img{width:112px;background:none!important;padding:0!important;border-radius:0!important}

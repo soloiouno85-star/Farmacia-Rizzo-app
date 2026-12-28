@@ -172,7 +172,7 @@ function renderGoal() {
   if (!A.giorni || !target) { pj.className = 'goal-proj empty'; pj.textContent = A.giorni ? '' : 'Nessun dato per questo mese'; return; }
   const diff = proj - target;
   pj.className = 'goal-proj' + (diff < 0 ? ' low' : '');
-  pj.textContent = `Proiezione a fine mese ${eur0(proj)} · ${diff >= 0 ? '+' : '−'}${eur0(Math.abs(diff))} ${diff >= 0 ? 'sopra' : 'sotto'} · ${rim} giorni di apertura rimasti`;
+  pj.textContent = `Proiezione a fine mese ${eur0(proj)} · ${eur0(Math.abs(diff))} ${diff >= 0 ? "sopra l'obiettivo" : "sotto l'obiettivo"} · ${rim} giorni di apertura rimasti`;
 }
 function bindGoal() {
   const ask = () => {
