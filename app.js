@@ -252,6 +252,36 @@ function render() {
   $('#t-sconti').innerHTML = h;
 
   drawPeriodChart(r);
+  animateNumbers();
+}
+// ---------- animazione dei numeri ----------
+const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NUMRE = /-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?/;
+const PREV = new Map();
+function countUp(el, key) {
+  const txt = el.textContent; const m = NUMRE.exec(txt);
+  if (!m) return;
+  const dec = m[0].includes(',') ? m[0].split(',')[1].length : 0;
+  const to = parseFloat(m[0].replace(/\./g, '').replace(',', '.'));
+  const from = PREV.has(key) ? PREV.get(key) : 0;
+  PREV.set(key, to);
+  if (el._raf) cancelAnimationFrame(el._raf);
+  if (REDUCE || from === to || !isFinite(to)) return;
+  const pre = txt.slice(0, m.index), post = txt.slice(m.index + m[0].length);
+  const t0 = performance.now(), dur = 700;
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4);
+    el.textContent = pre + grp(from + (to - from) * e, dec) + post;
+    if (k < 1) el._raf = requestAnimationFrame(step); else el.textContent = txt;
+  };
+  el._raf = requestAnimationFrame(step);
+}
+function animateNumbers() {
+  const jobs = [['#h-ricavi', 'hero'], ['#goal-pct', 'gp']];
+  jobs.forEach(([s, k]) => { const el = $(s); if (el) countUp(el, k); });
+  $$('#kpis .kpi-v').forEach((el, i) => countUp(el, 'kpi' + i));
+  $$('#h-sub b').forEach((el, i) => countUp(el, 'hs' + i));
+  $$('#goal-a b').forEach((el) => countUp(el, 'ga'));
 }
 const pz = (o) => o.pz_farmaci + o.pz_parafarmaci + o.pz_otc + o.pz_sop + o.pz_omeo;
 function bars(sel, items, tot) {
@@ -268,7 +298,7 @@ function css(v) { return getComputedStyle(document.documentElement).getPropertyV
 function baseOpts(fmtY) {
   const grid = css('--line'), tick = css('--muted');
   return {
-    responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+    responsive: true, maintainAspectRatio: false, animation: { duration: 700, easing: 'easeOutQuart' },
     interaction: { mode: 'index', intersect: false },
     plugins: { legend: { labels: { color: tick, boxWidth: 10, boxHeight: 10, usePointStyle: true } },
       tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtY(c.parsed.y)}` } } },
@@ -425,7 +455,11 @@ function bindUI() {
   $$('.view-btn').forEach((b) => b.addEventListener('click', () => {
     $$('.view-btn').forEach((x) => x.classList.toggle('on', x === b));
     const v = b.dataset.view;
-    ['stat', 'prod', 'ord', 'trend'].forEach((x) => { $('#view-' + x).hidden = v !== x; });
+    const ORDER = ['stat', 'prod', 'ord', 'trend'];
+    const cur = ORDER.find((x) => !$('#view-' + x).hidden);
+    if (cur === v) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    ORDER.forEach((x) => { $('#view-' + x).hidden = v !== x; });
+    { const sec = $('#view-' + v); sec.classList.remove('in-l', 'in-r'); void sec.offsetWidth; sec.classList.add(ORDER.indexOf(v) > ORDER.indexOf(cur) ? 'in-r' : 'in-l'); }
     if (v === 'trend') renderTrend(); else if (v === 'prod') renderProd(); else if (v === 'ord') renderOrd(); else render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }));

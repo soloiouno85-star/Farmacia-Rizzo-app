@@ -303,3 +303,27 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 /* stato aggiornamento */
 .top-upd.old b::before{background:#E8A317;box-shadow:0 0 0 3px color-mix(in srgb,#E8A317 25%,transparent)}
 .top-upd.stale b::before{background:var(--down);box-shadow:0 0 0 3px color-mix(in srgb,var(--down) 25%,transparent)}
+
+/* ---------- movimento ---------- */
+@keyframes slideR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes slideL{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+section.in-r{animation:slideR .38s cubic-bezier(.2,.8,.2,1)}
+section.in-l{animation:slideL .38s cubic-bezier(.2,.8,.2,1)}
+section.in-r>*,section.in-l>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+section.in-r>*:nth-child(2),section.in-l>*:nth-child(2){animation-delay:.04s}
+section.in-r>*:nth-child(3),section.in-l>*:nth-child(3){animation-delay:.08s}
+section.in-r>*:nth-child(4),section.in-l>*:nth-child(4){animation-delay:.12s}
+section.in-r>*:nth-child(5),section.in-l>*:nth-child(5){animation-delay:.16s}
+section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
+.bar-fill{transform-origin:left;animation:grow .8s cubic-bezier(.2,.8,.2,1)}
+.kpi{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+.kpi:nth-child(2){animation-delay:.04s}.kpi:nth-child(3){animation-delay:.08s}.kpi:nth-child(4){animation-delay:.12s}.kpi:nth-child(5){animation-delay:.16s}.kpi:nth-child(6){animation-delay:.2s}
+.view-btn:active svg{transform:scale(.88)}
+.view-btn svg{transition:background .2s,transform .15s}
+.chip:active,.nav-btn:active,.icon-btn:active,#mode button:active{transform:scale(.94)}
+.card{transition:box-shadow .2s}
+@media (prefers-reduced-motion: reduce){
+  section.in-r,section.in-l,section.in-r>*,section.in-l>*,.bar-fill,.kpi{animation:none!important}
+}
