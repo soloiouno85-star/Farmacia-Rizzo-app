@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
@@ -86,6 +86,13 @@
       <div class="hero-v" id="h-ricavi">—</div>
       <div class="hero-d" id="h-delta"></div>
       <div class="hero-sub" id="h-sub"></div>
+    </div>
+
+    <div class="card goal" id="goal" role="button" tabindex="0" title="Tocca per cambiare l'obiettivo">
+      <div class="goal-h"><span class="goal-t" id="goal-t">Obiettivo del mese</span><span class="goal-pct" id="goal-pct"></span></div>
+      <div class="goal-bar"><i id="goal-fill"></i><b id="goal-mark"></b></div>
+      <div class="goal-row"><span id="goal-a"></span><span id="goal-b"></span></div>
+      <div class="goal-proj" id="goal-proj"></div>
     </div>
 
     <div class="kpis" id="kpis"></div>
@@ -231,6 +238,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/chart.umd.js"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

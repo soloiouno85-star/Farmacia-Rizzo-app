@@ -67,6 +67,7 @@ function setRows(rows, at) {
   const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const quando = hh ? (same(hh, oggi) ? `oggi ${hm}` : same(hh, ieri) ? `ieri ${hm}` : `${hh.getDate()} ${MESI3[hh.getMonth()]} ${hm}`) : '';
   const dati = lastD ? `dati al ${GG[lastD.getDay()]} ${lastD.getDate()} ${MESI3[lastD.getMonth()]}` : '';
+  { const age = hh ? (Date.now() - hh.getTime()) / 60000 : 1e9; const u = $('#upd'); u.classList.toggle('old', age > 75 && age <= 240); u.classList.toggle('stale', age > 240); }
   $('#upd').innerHTML = lastD ? (hh ? `<b>Aggiornato ${quando}</b><span>${dati}</span>` : `<b>${dati.charAt(0).toUpperCase() + dati.slice(1)}</b>`) : 'Nessun dato';
 }
 function sumRange(a, b) { // a,b Date inclusive
@@ -128,6 +129,45 @@ function move(dir) {
   render();
 }
 
+// ---------- obiettivo del mese ----------
+const FESTE = ['1-1','6-1','25-4','1-5','2-6','15-8','1-11','8-12','25-12','26-12'];
+function goalKey(L) { return 'fr_goal_' + L.getFullYear() + '_' + (L.getMonth() + 1); }
+function renderGoal() {
+  const L = lastDataDate();
+  const a = new Date(L.getFullYear(), L.getMonth(), 1), fine = new Date(L.getFullYear(), L.getMonth() + 1, 0);
+  const A = sumRange(a, L);
+  const ly = sumRange(new Date(L.getFullYear() - 1, L.getMonth(), 1), new Date(L.getFullYear() - 1, L.getMonth() + 1, 0));
+  let stored = 0; try { stored = +localStorage.getItem(goalKey(L)) || 0; } catch (e) {}
+  const target = stored || Math.round(ly.lordo / 100) * 100;
+  $('#goal-t').textContent = 'Obiettivo ' + MESI[L.getMonth()] + (stored ? '' : (target ? ' · come anno scorso' : ''));
+  let rim = 0;
+  for (let d = addDays(L, 1); d <= fine; d = addDays(d, 1)) if (d.getDay() !== 0 && !FESTE.includes(d.getDate() + '-' + (d.getMonth() + 1))) rim++;
+  const proj = A.giorni ? A.lordo / A.giorni * (A.giorni + rim) : 0;
+  $('#goal-a').innerHTML = `<b>${eur0(A.lordo)}</b> lordo finora`;
+  $('#goal-b').textContent = target ? 'su ' + eur0(target) : 'tocca per impostare';
+  const p = target ? A.lordo / target * 100 : 0;
+  $('#goal-pct').textContent = target ? nf1.format(p) + '%' : '';
+  $('#goal-fill').style.width = Math.min(100, p) + '%';
+  const mark = $('#goal-mark'); const passed = (A.giorni + 0) / Math.max(1, A.giorni + rim) * 100;
+  mark.style.left = Math.min(99, passed) + '%'; mark.title = 'Dove dovresti essere oggi';
+  const pj = $('#goal-proj');
+  if (!A.giorni || !target) { pj.className = 'goal-proj empty'; pj.textContent = A.giorni ? '' : 'Nessun dato per questo mese'; return; }
+  const diff = proj - target;
+  pj.className = 'goal-proj' + (diff < 0 ? ' low' : '');
+  pj.textContent = `Proiezione a fine mese ${eur0(proj)} · ${diff >= 0 ? '+' : '−'}${eur0(Math.abs(diff))} ${diff >= 0 ? 'sopra' : 'sotto'} · ${rim} giorni di apertura rimasti`;
+}
+function bindGoal() {
+  const ask = () => {
+    const L = lastDataDate(); const cur = (() => { try { return localStorage.getItem(goalKey(L)) || ''; } catch (e) { return ''; } })();
+    const v = prompt('Obiettivo di ricavo lordo per ' + MESI[L.getMonth()] + ' (€). Lascia vuoto per usare l\'anno scorso:', cur);
+    if (v === null) return;
+    const n = parseFloat(v.replace(/\./g, '').replace(',', '.'));
+    try { if (isFinite(n) && n > 0) localStorage.setItem(goalKey(L), String(Math.round(n))); else localStorage.removeItem(goalKey(L)); } catch (e) {}
+    renderGoal();
+  };
+  const g = $('#goal'); g.addEventListener('click', ask); g.addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(); });
+}
+
 // ---------- render statistiche ----------
 function render() {
   if (!S.rows.length) return;
@@ -144,6 +184,8 @@ function render() {
   $('#h-delta').innerHTML = d === null ? 'nessun dato di confronto' : `${d >= 0 ? '▲' : '▼'} ${d >= 0 ? '+' : ''}${nf1.format(d)}% · ${eur0(B.lordo)} ${S.cmp === 'anno' ? "l'anno scorso" : 'nel periodo prima'}`;
   $('#h-sub').innerHTML = `<span>Totale ricavi <b>${eur(A.ricavi)}</b></span><span>Margine <b>${eur0(A.margine)}</b> (${pct(div(A.margine, A.ricavi) * 100)})</span>${A.giorni > 1 ? `<span>${A.giorni} giorni</span>` : ''}`;
   if (!A.giorni) $('#h-sub').innerHTML = '<span>Farmacia chiusa o nessun dato per questo periodo</span>';
+
+  renderGoal();
 
   // kpi
   const k = [
@@ -628,4 +670,4 @@ if ('serviceWorker' in navigator) {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   }).catch(() => {});
 }
-bindUI(); bindOrd(); bindLogin(); start();
+bindUI(); bindOrd(); bindGoal(); bindLogin(); start();

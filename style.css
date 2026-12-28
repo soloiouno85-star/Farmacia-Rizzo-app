@@ -288,3 +288,18 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
   .tbl .badge::before{display:none}
   .tbl td:first-child{white-space:normal;line-height:1.25;min-width:64px}
 }
+
+/* ---------- obiettivo del mese ---------- */
+.goal{cursor:pointer;padding:16px 18px}
+.goal-h{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.goal-pct{font-size:20px;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.goal-bar{position:relative;height:12px;border-radius:999px;background:var(--line-2);margin:10px 0 8px;overflow:visible}
+.goal-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,var(--brand),var(--brand-2));min-width:6px;transition:width .6s ease}
+.goal-bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink-2);opacity:.55;border-radius:2px}
+.goal-row{display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.goal-proj{margin-top:8px;font-size:13px;font-weight:600;padding:6px 10px;border-radius:10px;background:var(--brand-soft);color:var(--brand-ink)}
+.goal-proj.low{background:var(--warn-soft);color:var(--warn)}
+.goal-proj.empty{background:none;color:var(--muted);font-weight:500;padding:0}
+/* stato aggiornamento */
+.top-upd.old b::before{background:#E8A317;box-shadow:0 0 0 3px color-mix(in srgb,#E8A317 25%,transparent)}
+.top-upd.stale b::before{background:var(--down);box-shadow:0 0 0 3px color-mix(in srgb,var(--down) 25%,transparent)}
