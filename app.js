@@ -130,10 +130,30 @@ function move(dir) {
   render();
 }
 
+// ---------- giornata in corso ----------
+// Finche' la farmacia non ha chiuso (20:00, 19:00 il 24 e il 31 dicembre) i dati di oggi sono parziali: non si confrontano con giornate intere.
+function inCorso() {
+  const now = new Date(); if (S.last !== iso(now)) return false;
+  const k = now.getDate() + '-' + (now.getMonth() + 1), ore = k === '24-12' || k === '31-12' ? 19 : 20;
+  const chiude = new Date(now.getFullYear(), now.getMonth(), now.getDate(), ore);
+  if (now - chiude > 45 * 60000) return false;
+  const x = S.byDate.get(S.last), agg = x && x.agg ? new Date(x.agg) : now;
+  return now < chiude || agg < chiude;
+}
+function ultimoIntero() { const L = lastDataDate(); return inCorso() ? addDays(L, -1) : L; }
+// proiezione a fine mese: media delle sole giornate chiuse, oggi conta almeno quanto la media
+function proiezione(A, f, rim) {
+  if (!A.giorni) return 0;
+  if (!inCorso() || A.giorni < 2) return A[f] / A.giorni * (A.giorni + rim);
+  const t = S.byDate.get(S.last)[f], m = (A[f] - t) / (A.giorni - 1);
+  return A[f] - t + Math.max(t, m) + m * rim;
+}
+const WIP = '<span class="badge wip">in corso</span>';
+
 // ---------- mini grafico nel riquadro verde ----------
 function sparkline(r) {
   const el = $('#h-spark'); if (!el) return;
-  const s = iso(r.b); let idx = -1;
+  const s = iso(r.b > ultimoIntero() ? ultimoIntero() : r.b); let idx = -1;
   for (let i = S.rows.length - 1; i >= 0; i--) if (S.rows[i].data <= s) { idx = i; break; }
   const sl = idx >= 0 ? S.rows.slice(Math.max(0, idx - 13), idx + 1).map((x) => x.lordo) : [];
   if (sl.length < 3) { el.innerHTML = ''; return; }
@@ -150,7 +170,7 @@ function sparkline(r) {
 function periodiPrima() {
   const m = S.mode, out = [];
   if (m === 'giorno') {
-    const s = iso(S.anchor); return S.rows.filter((x) => x.data <= s).slice(-14).map((x) => ({ ...x, giorni: 1 }));
+    const s = iso(S.anchor > ultimoIntero() ? ultimoIntero() : S.anchor); return S.rows.filter((x) => x.data <= s).slice(-14).map((x) => ({ ...x, giorni: 1 }));
   }
   const N = m === 'anno' ? 6 : 12, d = S.anchor;
   for (let i = N; i >= 0; i--) {
@@ -181,7 +201,7 @@ function renderGoal() {
   $('#goal-t').textContent = 'Obiettivo ' + MESI[L.getMonth()] + (stored ? '' : (target ? ' · come anno scorso' : ''));
   let rim = 0;
   for (let d = addDays(L, 1); d <= fine; d = addDays(d, 1)) if (d.getDay() !== 0 && !FESTE.includes(d.getDate() + '-' + (d.getMonth() + 1))) rim++;
-  const proj = A.giorni ? A.lordo / A.giorni * (A.giorni + rim) : 0;
+  const proj = proiezione(A, 'lordo', rim);
   $('#goal-a').innerHTML = `<b>${eur0(A.lordo)}</b> lordo finora`;
   $('#goal-b').textContent = target ? 'su ' + eur0(target) : 'tocca per impostare';
   const p = target ? A.lordo / target * 100 : 0;
@@ -211,16 +231,20 @@ function bindGoal() {
 function render() {
   if (!S.rows.length) return;
   const r = range(S.mode, S.anchor);
-  const c = cmpRange(S.mode, r);
+  // con la giornata in corso settimana, mese e anno si confrontano fino a ieri; il giorno non si confronta
+  const oggiParz = inCorso() && iso(r.b) === S.last;
+  let rc = r; if (oggiParz) rc = S.mode === 'giorno' || iso(r.a) === S.last ? null : { a: r.a, b: ultimoIntero() };
+  const c = cmpRange(S.mode, rc || r);
   const A = sumRange(r.a, r.b), B = sumRange(c.a, c.b);
+  const Ac = rc && rc !== r ? sumRange(rc.a, rc.b) : A, Bc = rc ? B : sumRange(new Date(1990, 0, 2), new Date(1990, 0, 1));
   { const l = labelFor(S.mode, r); $('#plabel').textContent = l.charAt(0).toUpperCase() + l.slice(1); }
   $('#next').disabled = r.b >= lastDataDate();
   $('#cmp-label').textContent = 'Δ vs ' + shortLabel(c);
 
   // hero
   $('#h-ricavi').textContent = eur(A.lordo);
-  const d = delta(A.lordo, B.lordo);
-  $('#h-delta').innerHTML = d === null ? 'nessun dato di confronto' : `${d >= 0 ? '▲' : '▼'} ${d >= 0 ? '+' : ''}${nf1.format(d)}% · ${eur0(B.lordo)} ${S.cmp === 'anno' ? "l'anno scorso" : 'nel periodo prima'}`;
+  const d = delta(Ac.lordo, Bc.lordo);
+  $('#h-delta').innerHTML = !rc && B.giorni ? `Giornata in corso · ${S.cmp === 'anno' ? 'anno scorso' : S.mode === 'giorno' ? 'giorno prima' : 'periodo prima'} ${eur0(B.lordo)}` : d === null ? 'nessun dato di confronto' : `${d >= 0 ? '▲' : '▼'} ${d >= 0 ? '+' : ''}${nf1.format(d)}% · ${eur0(B.lordo)} ${S.cmp === 'anno' ? "l'anno scorso" : 'nel periodo prima'}${oggiParz ? ', fino a ieri' : ''}`;
   $('#h-sub').innerHTML = `<span>Totale ricavi <b>${eur(A.ricavi)}</b></span><span>Margine <b>${eur0(A.margine)}</b> (${pct(div(A.margine, A.ricavi) * 100)})</span>${A.giorni > 1 ? `<span>${A.giorni} giorni</span>` : ''}`;
   if (!A.giorni) $('#h-sub').innerHTML = '<span>Farmacia chiusa o nessun dato per questo periodo</span>';
 
@@ -229,16 +253,16 @@ function render() {
 
   // kpi
   const k = [
-    ['Clienti', int(A.clienti), delta(A.clienti, B.clienti), (o) => o.clienti],
-    ['Scontrino medio', eur(div(A.ricavi, A.clienti)), delta(div(A.ricavi, A.clienti), div(B.ricavi, B.clienti)), (o) => div(o.ricavi, o.clienti)],
-    ['Vendite', int(A.vendite), delta(A.vendite, B.vendite), (o) => o.vendite],
-    ['Ricette', int(A.ricette), delta(A.ricette, B.ricette), (o) => o.ricette],
-    ['Margine operativo', eur0(A.margine), delta(A.margine, B.margine), (o) => o.margine],
-    A.giorni > 1 ? ['Media al giorno', eur0(div(A.ricavi, A.giorni)), delta(div(A.ricavi, A.giorni), div(B.ricavi, B.giorni)), (o) => div(o.ricavi, o.giorni)]
-                 : ['Pezzi venduti', int(pz(A)), delta(pz(A), pz(B)), pz],
+    ['Clienti', int(A.clienti), delta(Ac.clienti, Bc.clienti), (o) => o.clienti],
+    ['Scontrino medio', eur(div(A.ricavi, A.clienti)), delta(div(Ac.ricavi, Ac.clienti), div(B.ricavi, B.clienti)), (o) => div(o.ricavi, o.clienti)],
+    ['Vendite', int(A.vendite), delta(Ac.vendite, Bc.vendite), (o) => o.vendite],
+    ['Ricette', int(A.ricette), delta(Ac.ricette, Bc.ricette), (o) => o.ricette],
+    ['Margine operativo', eur0(A.margine), delta(Ac.margine, Bc.margine), (o) => o.margine],
+    A.giorni > 1 ? ['Media al giorno', eur0(div(A.ricavi, A.giorni)), delta(div(Ac.ricavi, Ac.giorni), div(Bc.ricavi, Bc.giorni)), (o) => div(o.ricavi, o.giorni)]
+                 : ['Pezzi venduti', int(pz(A)), delta(pz(Ac), pz(Bc)), pz],
   ];
   const storia = periodiPrima();
-  $('#kpis').innerHTML = k.map(([l, v, dd, f]) => `<div class="kpi"><div class="kpi-k">${l}</div><div class="kpi-v">${v}</div><div class="kpi-d">${dHtml(dd)}${miniLine(storia.map(f))}</div></div>`).join('');
+  $('#kpis').innerHTML = k.map(([l, v, dd, f]) => `<div class="kpi"><div class="kpi-k">${l}</div><div class="kpi-v">${v}</div><div class="kpi-d">${!rc && dd === null ? WIP : dHtml(dd)}${miniLine(storia.map(f))}</div></div>`).join('');
 
   // riepilogo stile WinFarm
   const extra = (o) => o.dpc + o.servizi;
@@ -261,35 +285,35 @@ function render() {
   $('#t-riep').innerHTML = h;
 
   // pagamenti
-  bars('#pag', [['Contanti', A.contanti, B.contanti], ['POS / carte', A.pos + A.carte + A.carte2, B.pos + B.carte + B.carte2], ['Bonifico / altro', A.bonifico, B.bonifico], ['Assegni', A.assegno, B.assegno], ['A credito', A.credito, B.credito]], A.cassa);
-  bars('#asl', [['Normale', A.asl_normale, B.asl_normale], ['Esente totale', A.asl_esente_tot, B.asl_esente_tot], ['Esente parziale', A.asl_esente_parz, B.asl_esente_parz], ['Integrativa', A.asl_integrativa, B.asl_integrativa], ['Guerra', A.asl_guerra, B.asl_guerra]], A.asl);
+  bars('#pag', [['Contanti', A.contanti, Bc.contanti, Ac.contanti], ['POS / carte', A.pos + A.carte + A.carte2, Bc.pos + Bc.carte + Bc.carte2, Ac.pos + Ac.carte + Ac.carte2], ['Bonifico / altro', A.bonifico, Bc.bonifico, Ac.bonifico], ['Assegni', A.assegno, Bc.assegno, Ac.assegno], ['A credito', A.credito, Bc.credito, Ac.credito]], A.cassa);
+  bars('#asl', [['Normale', A.asl_normale, Bc.asl_normale, Ac.asl_normale], ['Esente totale', A.asl_esente_tot, Bc.asl_esente_tot, Ac.asl_esente_tot], ['Esente parziale', A.asl_esente_parz, Bc.asl_esente_parz, Ac.asl_esente_parz], ['Integrativa', A.asl_integrativa, Bc.asl_integrativa, Ac.asl_integrativa], ['Guerra', A.asl_guerra, Bc.asl_guerra, Ac.asl_guerra]], A.asl);
 
   // pezzi
   const P = [['Farmaci', 'pz_farmaci'], ['OTC', 'pz_otc'], ['SOP', 'pz_sop'], ['Omeopatici', 'pz_omeo'], ['Parafarmaci', 'pz_parafarmaci']];
   const tp = pz(A);
   h = '<tr><th>Categoria</th><th>Pezzi</th><th>Pz/cliente</th><th>Incid.</th><th>Δ</th></tr>';
-  P.forEach(([l, f]) => { h += `<tr><td>${l}</td><td>${int(A[f])}</td><td>${nf2.format(div(A[f], A.clienti))}</td><td>${pct(div(A[f], tp) * 100)}</td><td>${dHtml(delta(A[f], B[f]))}</td></tr>`; });
-  h += `<tr class="tot"><td>Totale</td><td>${int(tp)}</td><td>${nf2.format(div(tp, A.clienti))}</td><td>100%</td><td>${dHtml(delta(tp, pz(B)))}</td></tr>`;
+  P.forEach(([l, f]) => { h += `<tr><td>${l}</td><td>${int(A[f])}</td><td>${nf2.format(div(A[f], A.clienti))}</td><td>${pct(div(A[f], tp) * 100)}</td><td>${dHtml(delta(Ac[f], Bc[f]))}</td></tr>`; });
+  h += `<tr class="tot"><td>Totale</td><td>${int(tp)}</td><td>${nf2.format(div(tp, A.clienti))}</td><td>100%</td><td>${dHtml(delta(pz(Ac), pz(Bc)))}</td></tr>`;
   $('#t-pezzi').innerHTML = h;
 
   // categorie
   const mg = (v, c) => (v ? pct((v - c) / v * 100) : '—');
   h = '<tr><th>Categoria</th><th>Venduto</th><th>Costo</th><th>Margine</th><th>Δ venduto</th></tr>';
-  h += `<tr><td>Farmaci</td><td>${eur0(A.val_farmaci)}</td><td>${eur0(A.costo_farmaci)}</td><td>${mg(A.val_farmaci, A.costo_farmaci)}</td><td>${dHtml(delta(A.val_farmaci, B.val_farmaci))}</td></tr>`;
-  h += `<tr class="sub"><td>di cui vendita libera</td><td>${eur0(A.lib_farmaci)}</td><td></td><td></td><td>${dHtml(delta(A.lib_farmaci, B.lib_farmaci))}</td></tr>`;
-  h += `<tr><td>Parafarmaci</td><td>${eur0(A.val_parafarmaci)}</td><td>${eur0(A.costo_parafarmaci)}</td><td>${mg(A.val_parafarmaci, A.costo_parafarmaci)}</td><td>${dHtml(delta(A.val_parafarmaci, B.val_parafarmaci))}</td></tr>`;
-  h += `<tr class="sub"><td>OTC</td><td>${eur0(A.val_otc)}</td><td></td><td></td><td>${dHtml(delta(A.val_otc, B.val_otc))}</td></tr>`;
-  h += `<tr class="sub"><td>SOP</td><td>${eur0(A.val_sop)}</td><td></td><td></td><td>${dHtml(delta(A.val_sop, B.val_sop))}</td></tr>`;
-  if (A.val_omeo || B.val_omeo) h += `<tr class="sub"><td>Omeopatici</td><td>${eur0(A.val_omeo)}</td><td></td><td></td><td>${dHtml(delta(A.val_omeo, B.val_omeo))}</td></tr>`;
-  h += `<tr class="tot"><td>Totale</td><td>${eur0(A.val_farmaci + A.val_parafarmaci)}</td><td>${eur0(A.costo)}</td><td>${mg(A.val_farmaci + A.val_parafarmaci, A.costo)}</td><td>${dHtml(delta(A.val_farmaci + A.val_parafarmaci, B.val_farmaci + B.val_parafarmaci))}</td></tr>`;
+  h += `<tr><td>Farmaci</td><td>${eur0(A.val_farmaci)}</td><td>${eur0(A.costo_farmaci)}</td><td>${mg(A.val_farmaci, A.costo_farmaci)}</td><td>${dHtml(delta(Ac.val_farmaci, Bc.val_farmaci))}</td></tr>`;
+  h += `<tr class="sub"><td>di cui vendita libera</td><td>${eur0(A.lib_farmaci)}</td><td></td><td></td><td>${dHtml(delta(Ac.lib_farmaci, Bc.lib_farmaci))}</td></tr>`;
+  h += `<tr><td>Parafarmaci</td><td>${eur0(A.val_parafarmaci)}</td><td>${eur0(A.costo_parafarmaci)}</td><td>${mg(A.val_parafarmaci, A.costo_parafarmaci)}</td><td>${dHtml(delta(Ac.val_parafarmaci, Bc.val_parafarmaci))}</td></tr>`;
+  h += `<tr class="sub"><td>OTC</td><td>${eur0(A.val_otc)}</td><td></td><td></td><td>${dHtml(delta(Ac.val_otc, Bc.val_otc))}</td></tr>`;
+  h += `<tr class="sub"><td>SOP</td><td>${eur0(A.val_sop)}</td><td></td><td></td><td>${dHtml(delta(Ac.val_sop, Bc.val_sop))}</td></tr>`;
+  if (A.val_omeo || Bc.val_omeo) h += `<tr class="sub"><td>Omeopatici</td><td>${eur0(A.val_omeo)}</td><td></td><td></td><td>${dHtml(delta(Ac.val_omeo, Bc.val_omeo))}</td></tr>`;
+  h += `<tr class="tot"><td>Totale</td><td>${eur0(A.val_farmaci + A.val_parafarmaci)}</td><td>${eur0(A.costo)}</td><td>${mg(A.val_farmaci + A.val_parafarmaci, A.costo)}</td><td>${dHtml(delta(Ac.val_farmaci + Ac.val_parafarmaci, Bc.val_farmaci + Bc.val_parafarmaci))}</td></tr>`;
   $('#t-cat').innerHTML = h;
 
   // sconti
   const SC = [['Sconti OTC e SOP', 'sconti_otcsop'], ['Sconti SOP', 'sconti_sop'], ['Sconto AIR', 'sconti_air'], ['Sconto L. 412 (ricette)', 'sconti_412_ric'], ['Sconto L. 412', 'sconti_412']];
   h = '<tr><th>Voce</th><th>Importo</th><th>Δ</th></tr>';
-  SC.forEach(([l, f]) => { if (A[f] || B[f]) h += `<tr><td>${l}</td><td>${eur(A[f])}</td><td>${dHtml(delta(A[f], B[f]), true)}</td></tr>`; });
-  h += `<tr class="tot"><td>Totale sconti</td><td>${eur(A.sconti)}</td><td>${dHtml(delta(A.sconti, B.sconti), true)}</td></tr>`;
-  h += `<tr><td>Sconti sul lordo</td><td>${pct(div(A.sconti, A.lordo) * 100)}</td><td class="muted small">${pct(div(B.sconti, B.lordo) * 100)}</td></tr>`;
+  SC.forEach(([l, f]) => { if (A[f] || Bc[f]) h += `<tr><td>${l}</td><td>${eur(A[f])}</td><td>${dHtml(delta(Ac[f], Bc[f]), true)}</td></tr>`; });
+  h += `<tr class="tot"><td>Totale sconti</td><td>${eur(A.sconti)}</td><td>${dHtml(delta(Ac.sconti, Bc.sconti), true)}</td></tr>`;
+  h += `<tr><td>Sconti sul lordo</td><td>${pct(div(A.sconti, A.lordo) * 100)}</td><td class="muted small">${(Bc.lordo ? pct(div(Bc.sconti, Bc.lordo) * 100) : '')}</td></tr>`;
   $('#t-sconti').innerHTML = h;
 
   drawPeriodChart(r);
@@ -334,17 +358,17 @@ function animateOther() {
 }
 const pz = (o) => o.pz_farmaci + o.pz_parafarmaci + o.pz_otc + o.pz_sop + o.pz_omeo;
 function bars(sel, items, tot) {
-  const it = items.filter(([, a, b]) => a || b);
+  const it = items.filter(([, a, b]) => a || b); // a = importo, b = confronto, c = importo da confrontare
   if (!it.length || !tot) { $(sel).innerHTML = '<div class="empty">Nessun importo nel periodo.</div>'; return; }
-  $(sel).innerHTML = '<div class="bars">' + it.map(([l, a, b]) => `
-    <div class="bar-row"><span>${l} ${dHtml(delta(a, b))}</span><span class="v">${eur(a)}</span>
+  $(sel).innerHTML = '<div class="bars">' + it.map(([l, a, b, c]) => `
+    <div class="bar-row"><span>${l} ${dHtml(delta(c, b))}</span><span class="v">${eur(a)}</span>
     <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0, Math.min(100, a / tot * 100))}%"></div></div>
     <span class="p">${pct(a / tot * 100)} del totale</span></div>`).join('') + '</div>';
 }
 
 // ---------- grafici ----------
 function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
-function baseOpts(fmtY) {
+function baseOpts(fmtY, parz = -1) { // parz = posizione del periodo ancora in corso, senza percentuale
   const grid = css('--line'), tick = css('--muted');
   return {
     responsive: true, maintainAspectRatio: false, animation: { duration: 700, easing: 'easeOutQuart' },
@@ -354,7 +378,7 @@ function baseOpts(fmtY) {
       tooltip: { itemSort: (a, b) => a.datasetIndex - b.datasetIndex, titleFont: { size: 12, weight: '600' }, bodyFont: { size: 13, weight: '600' }, usePointStyle: true, boxPadding: 5,
         callbacks: { label: (c) => `${c.dataset.label}: ${fmtY(c.parsed.y)}`,
           footer: (it) => { // differenza con l'anno prima
-            const v = it.filter((c) => c.dataset.label !== 'Chiuso' && c.parsed.y).sort((a, b) => a.datasetIndex - b.datasetIndex); if (v.length !== 2) return '';
+            const v = it.filter((c) => c.dataset.label !== 'Chiuso' && c.parsed.y).sort((a, b) => a.datasetIndex - b.datasetIndex); if (v.length !== 2) return ''; if (v[0].dataIndex === parz) return 'in corso';
             const d = (v[0].parsed.y / v[1].parsed.y - 1) * 100; return `${d >= 0 ? '▲ +' : '▼ −'}${nf1.format(Math.abs(d))}%`; } } } },
     scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: tick, maxRotation: 0, autoSkipPadding: 8 } },
       y: { grid: { color: grid, drawTicks: false }, border: { display: false, dash: [3, 4] }, ticks: { color: tick, maxTicksLimit: 5, padding: 6, callback: (v) => (Math.abs(v) >= 1000 ? nf0.format(v / 1000) + 'k' : nf0.format(v)) } } },
@@ -389,7 +413,7 @@ function drawPeriodChart(r) {
     const sel = S.mode === 'giorno' ? cur.length - 1 : -1;
     const mxv = Math.max(0, ...cur.filter((v) => v !== null));
     const ghost = cur.map((v, i) => (closed.includes(i) ? mxv * 0.08 : null));
-    const opt = baseOpts(eur);
+    const opt = baseOpts(eur, inCorso() && iso(r.b) === S.last ? labels.length - 1 : -1);
     opt.plugins.tooltip.callbacks.label = (c) => (c.dataset.label === 'Chiuso' ? 'Chiuso / nessun incasso' : `${c.dataset.label}: ${eur(c.parsed.y)}`);
     opt.plugins.tooltip.filter = (c) => c.dataset.label !== 'Chiuso' || c.parsed.y !== null;
     chart('chart', { type: 'bar', data: { labels, datasets: [
@@ -404,9 +428,10 @@ function drawPeriodChart(r) {
     chart('chart', { type: 'bar', data: { labels: MESI3, datasets: [
       { label: String(y), data: m(y), backgroundColor: brand, borderRadius: 6, borderSkipped: false, maxBarThickness: 26 },
       { type: 'line', label: String(y - 1), data: m(y - 1), borderColor: '#8E9A94', backgroundColor: '#8E9A94', borderDash: [4, 4], borderWidth: 1.5, order: -1, pointRadius: 0, pointHoverRadius: 4, tension: 0.3 },
-    ] }, options: baseOpts(eur0) });
+    ] }, options: baseOpts(eur0, y === lastDataDate().getFullYear() && meseAperto() ? lastDataDate().getMonth() : -1) });
   }
 }
+function meseAperto() { const L = lastDataDate(); return inCorso() || giorniRimasti(L) > 0; }
 
 // ---------- vista andamento ----------
 function renderTrend() {
@@ -426,15 +451,15 @@ function renderTrend() {
   chart('chart-mesi', { type: 'line', data: { labels, datasets: [
     { label: 'Ultimi 24 mesi', data: cur, borderColor: brand, backgroundColor: brand + '22', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: brand },
     { label: 'Anno prima', data: prev, borderColor: '#8E9A94', backgroundColor: '#8E9A94', borderDash: [4, 4], tension: 0.35, borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4 },
-  ] }, options: baseOpts(fmt) });
+  ] }, options: baseOpts(fmt, meseAperto() ? 23 : -1) });
 
   // anni
   const anni = [...new Set(S.rows.map((r) => r.data.slice(0, 4)))].filter((y) => +y >= 2019).sort().reverse();
   let h = '<tr><th>Anno</th><th>Ricavi</th><th>Δ stesso periodo</th><th>Clienti</th><th>Margine</th><th>M.O.L.</th></tr>';
   anni.forEach((y) => {
     const a = new Date(+y, 0, 1); let b = new Date(+y, 11, 31); const parz = b > L; if (parz) b = L;
-    const A = sumRange(a, b); const B = sumRange(new Date(+y - 1, 0, 1), new Date(+y - 1, b.getMonth(), b.getDate()));
-    h += `<tr><td>${y}${parz ? ' <span class="muted small">(al ' + b.getDate() + '/' + (b.getMonth() + 1) + ')</span>' : ''}</td><td>${eur0(A.ricavi)}</td><td>${dHtml(delta(A.ricavi, B.ricavi))}</td><td>${int(A.clienti)}</td><td>${eur0(A.margine)}</td><td>${pct(div(A.margine, A.ricavi) * 100)}</td></tr>`;
+    const A = sumRange(a, b); const q = b > ultimoIntero() ? ultimoIntero() : b, Q = sumRange(a, q); const B = sumRange(new Date(+y - 1, 0, 1), new Date(+y - 1, q.getMonth(), q.getDate()));
+    h += `<tr><td>${y}${parz ? ' <span class="muted small">(al ' + b.getDate() + '/' + (b.getMonth() + 1) + ')</span>' : ''}</td><td>${eur0(A.ricavi)}</td><td>${dHtml(Q.giorni ? delta(Q.ricavi, B.ricavi) : null)}</td><td>${int(A.clienti)}</td><td>${eur0(A.margine)}</td><td>${pct(div(A.margine, A.ricavi) * 100)}</td></tr>`;
   });
   $('#t-anni').innerHTML = h;
 
@@ -443,8 +468,9 @@ function renderTrend() {
   for (let i = 0; i < 13; i++) {
     const d = new Date(L.getFullYear(), L.getMonth() - i, 1);
     let e = new Date(d.getFullYear(), d.getMonth() + 1, 0); if (e > L) e = L;
-    const A = sumRange(d, e), B = sumRange(new Date(d.getFullYear() - 1, d.getMonth(), 1), new Date(d.getFullYear() - 1, d.getMonth(), e.getDate()));
-    h += `<tr><td>${MESI3[d.getMonth()]} ${d.getFullYear()}</td><td>${eur0(A.ricavi)}</td><td>${dHtml(delta(A.ricavi, B.ricavi))}</td><td>${eur0(A.cassa)}</td><td>${eur0(A.asl)}</td><td>${int(A.clienti)}</td><td>${eur(div(A.ricavi, A.clienti))}</td><td>${eur0(A.margine)}</td><td>${pct(div(A.margine, A.ricavi) * 100)}</td></tr>`;
+    const q = e > ultimoIntero() ? ultimoIntero() : e, Q = sumRange(d, q);
+    const A = sumRange(d, e), B = sumRange(new Date(d.getFullYear() - 1, d.getMonth(), 1), new Date(d.getFullYear() - 1, d.getMonth(), q.getDate()));
+    h += `<tr><td>${MESI3[d.getMonth()]} ${d.getFullYear()}</td><td>${eur0(A.ricavi)}</td><td>${dHtml(Q.giorni ? delta(Q.ricavi, B.ricavi) : null)}</td><td>${eur0(A.cassa)}</td><td>${eur0(A.asl)}</td><td>${int(A.clienti)}</td><td>${eur(div(A.ricavi, A.clienti))}</td><td>${eur0(A.margine)}</td><td>${pct(div(A.margine, A.ricavi) * 100)}</td></tr>`;
   }
   $('#t-mesi').innerHTML = h;
 }
@@ -763,12 +789,15 @@ async function renderUtile() {
   $('#u-k').textContent = 'Utile stimato · ' + kk;
   $('#u-utile').textContent = sgn(A.utile);
   // confronto con il periodo prima
-  const cr = cmpRange(mode, r, 'prec'); const B = utileDi(C, cr.a, cr.b, mode);
+  const parzOggi = inCorso() && iso(r.b) === S.last, solo = parzOggi && (mode === 'giorno' || iso(r.a) === S.last);
+  const rc = parzOggi && !solo ? { a: r.a, b: ultimoIntero() } : r;
+  const cr = cmpRange(mode, rc, 'prec'); const B = utileDi(C, cr.a, cr.b, mode), Ac = rc === r ? A : utileDi(C, rc.a, rc.b, mode);
   const rimasti = mode === 'mese' && r.parziale ? giorniRimasti(L) : 0;
   if (!A.giorni) $('#u-delta').textContent = 'farmacia chiusa o nessun dato per questo periodo';
-  else if (B.giorni) { const d = A.utile - B.utile; $('#u-delta').innerHTML = `${d >= 0 ? '▲ +' : '▼ '}${sgn(d)} rispetto ${mode === 'giorno' ? 'al giorno prima' : mode === 'settimana' ? 'alla settimana prima' : mode === 'mese' ? 'al mese prima' : "all'anno scorso"}`; }
+  else if (solo) $('#u-delta').textContent = 'Giornata in corso' + (B.giorni ? ` · ${mode === 'giorno' ? 'giorno prima' : 'periodo prima'} ${sgn(B.utile)}` : '');
+  else if (B.giorni) { const d = Ac.utile - B.utile; $('#u-delta').innerHTML = `${d >= 0 ? '▲ +' : '▼ '}${sgn(d)} rispetto ${mode === 'giorno' ? 'al giorno prima' : mode === 'settimana' ? 'alla settimana prima' : mode === 'mese' ? 'al mese prima' : "all'anno scorso"}${parzOggi ? ', fino a ieri' : ''}`; }
   else $('#u-delta').textContent = 'nessun dato di confronto';
-  const mProj = A.giorni ? A.margine / A.giorni * (A.giorni + rimasti) : 0;
+  const mProj = proiezione(A, 'margine', rimasti);
   const Cmese = C; const uProj = mProj - Cmese;
   $('#u-sub').innerHTML = `<span>Margine <b>${eur0(A.margine)}</b></span><span>Costi fissi <b>${eur0(A.costi)}</b></span>` + (rimasti ? `<span>Proiezione fine mese <b>${sgn(uProj)}</b></span>` : '');
   // copertura costi

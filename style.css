@@ -447,3 +447,6 @@ section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
 }
 /* il cerchietto dello stato non deve essere tagliato a sinistra */
 .top-upd b{padding-left:4px}
+
+/* giornata in corso (v33) */
+.badge.wip{white-space:nowrap;font-weight:600;background:var(--neutral);color:var(--muted)}
