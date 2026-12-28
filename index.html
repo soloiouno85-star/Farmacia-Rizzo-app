@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <div id="splash" class="splash"><img src="icons/logo.png" alt="Farmacia Rizzo"></div>
@@ -85,6 +85,7 @@
       <div class="hero-k"><span class="hero-dot"></span>Ricavo lordo</div>
       <div class="hero-v" id="h-ricavi">—</div>
       <div class="hero-d" id="h-delta"></div>
+      <svg class="spark" id="h-spark" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="hero-sub" id="h-sub"></div>
     </div>
 
@@ -109,7 +110,7 @@
       <div class="chart-box"><canvas id="chart"></canvas></div>
     </div>
 
-    <div class="card">
+    <div class="card fold" data-open="1">
       <div class="card-h"><h2>Riepilogo</h2><span id="cmp-label" hidden></span></div>
       <table class="tbl" id="t-riep"></table>
     </div>
@@ -125,17 +126,17 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card fold">
       <div class="card-h"><h2>Pezzi venduti</h2></div>
       <table class="tbl" id="t-pezzi"></table>
     </div>
 
-    <div class="card">
+    <div class="card fold">
       <div class="card-h"><h2>Valore e margine per categoria</h2></div>
       <table class="tbl" id="t-cat"></table>
     </div>
 
-    <div class="card">
+    <div class="card fold">
       <div class="card-h"><h2>Sconti</h2></div>
       <table class="tbl" id="t-sconti"></table>
     </div>
@@ -238,6 +239,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/chart.umd.js"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

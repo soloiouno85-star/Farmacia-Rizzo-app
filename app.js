@@ -23,7 +23,8 @@ function dHtml(d, invert) {
   if (d === null || !isFinite(d)) return '<span class="flat">—</span>';
   const good = invert ? d < 0 : d >= 0;
   const cls = Math.abs(d) < 0.05 ? 'flat' : good ? 'up' : 'down';
-  return `<span class="badge ${cls}">${d >= 0 ? '+' : ''}${nf1.format(d)}%</span>`;
+  const g = Math.abs(d) >= 15 ? ' l' : Math.abs(d) >= 5 ? ' m' : '';
+  return `<span class="badge ${cls}${g}">${d >= 0 ? '+' : ''}${nf1.format(d)}%</span>`;
 }
 const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 const MESI3 = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
@@ -129,6 +130,23 @@ function move(dir) {
   render();
 }
 
+// ---------- mini grafico nel riquadro verde ----------
+function sparkline(r) {
+  const el = $('#h-spark'); if (!el) return;
+  const s = iso(r.b); let idx = -1;
+  for (let i = S.rows.length - 1; i >= 0; i--) if (S.rows[i].data <= s) { idx = i; break; }
+  const sl = idx >= 0 ? S.rows.slice(Math.max(0, idx - 13), idx + 1).map((x) => x.lordo) : [];
+  if (sl.length < 3) { el.innerHTML = ''; return; }
+  const mx = Math.max(...sl), mn = Math.min(...sl), W = 300, H = 44, pad = 4;
+  const X = (i) => (i / (sl.length - 1)) * W, Y = (v) => H - pad - (mx === mn ? 0.5 : (v - mn) / (mx - mn)) * (H - pad * 2);
+  const pts = sl.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
+  const lx = X(sl.length - 1).toFixed(1), ly = Y(sl[sl.length - 1]).toFixed(1);
+  el.innerHTML = `<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,${H} ${pts.join(' ')} ${W},${H}" fill="url(#sg)"/>
+    <polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".9"/>
+    <circle cx="${lx}" cy="${ly}" r="3.5" fill="#fff"/>`;
+}
+
 // ---------- obiettivo del mese ----------
 const FESTE = ['1-1','6-1','25-4','1-5','2-6','15-8','1-11','8-12','25-12','26-12'];
 function goalKey(L) { return 'fr_goal_' + L.getFullYear() + '_' + (L.getMonth() + 1); }
@@ -186,6 +204,7 @@ function render() {
   if (!A.giorni) $('#h-sub').innerHTML = '<span>Farmacia chiusa o nessun dato per questo periodo</span>';
 
   renderGoal();
+  sparkline(r);
 
   // kpi
   const k = [
@@ -310,7 +329,7 @@ if (window.Chart) { Chart.defaults.font.family = 'Inter, system-ui, -apple-syste
 function chart(id, cfg) { if (S.charts[id]) S.charts[id].destroy(); S.charts[id] = new Chart(document.getElementById(id), cfg); }
 function drawPeriodChart(r) {
   const brand = css('--brand') || '#0A8F47';
-  let labels = [], cur = [], prev = [], title = '';
+  let labels = [], cur = [], prev = [], title = '', closed = [];
   if (S.mode === 'giorno' || S.mode === 'settimana' || S.mode === 'mese') {
     let a = r.a, b = r.b;
     if (S.mode === 'giorno') { // ultimi 14 giorni lavorativi fino al giorno scelto
@@ -322,8 +341,10 @@ function drawPeriodChart(r) {
       title = 'Ultimi 14 giorni di apertura';
     } else {
       for (let d = new Date(a); d <= b; d = addDays(d, 1)) {
-        const x = S.byDate.get(iso(d)); if (!x) continue;
+        const x = S.byDate.get(iso(d));
+        if (!x && d.getDay() === 0) continue;
         labels.push(S.mode === 'settimana' ? `${GG[d.getDay()]} ${d.getDate()}` : `${d.getDate()}`);
+        if (!x) { cur.push(null); closed.push(labels.length - 1); prev.push(null); continue; }
         cur.push(x.ricavi);
         const p = S.byDate.get(iso(addDays(d, -364))); prev.push(p ? p.ricavi : null);
       }
@@ -331,10 +352,16 @@ function drawPeriodChart(r) {
     }
     $('#chart-title').textContent = title;
     const sel = S.mode === 'giorno' ? cur.length - 1 : -1;
+    const mxv = Math.max(0, ...cur.filter((v) => v !== null));
+    const ghost = cur.map((v, i) => (closed.includes(i) ? mxv * 0.08 : null));
+    const opt = baseOpts(eur);
+    opt.plugins.tooltip.callbacks.label = (c) => (c.dataset.label === 'Chiuso' ? 'Chiuso / nessun incasso' : `${c.dataset.label}: ${eur(c.parsed.y)}`);
+    opt.plugins.tooltip.filter = (c) => c.dataset.label !== 'Chiuso' || c.parsed.y !== null;
     chart('chart', { type: 'bar', data: { labels, datasets: [
+      { type: 'bar', label: 'Chiuso', data: ghost, backgroundColor: '#9AA5A033', borderRadius: 8, borderSkipped: false, maxBarThickness: 28 },
       { type: 'bar', label: 'Ricavi', data: cur, backgroundColor: cur.map((_, i) => (sel < 0 || i === sel ? brand : brand + '66')), borderRadius: 8, borderSkipped: false, maxBarThickness: 28 },
       { type: 'line', label: 'Anno scorso (stesso giorno sett.)', data: prev, borderColor: '#9AA5A0', backgroundColor: '#9AA5A0', borderWidth: 2, pointRadius: 0, tension: 0.3, spanGaps: true },
-    ] }, options: baseOpts(eur) });
+    ] }, options: opt });
   } else {
     const y = r.a.getFullYear();
     const m = (yy) => Array.from({ length: 12 }, (_, i) => { const s = sumRange(new Date(yy, i, 1), new Date(yy, i + 1, 0)); return s.giorni ? s.ricavi : null; });
@@ -442,7 +469,16 @@ function bindScad() {
   $('#s-prev').addEventListener('click', () => { SC.mese = new Date(SC.mese.getFullYear(), SC.mese.getMonth() - 1, 1); SC.open = false; renderScad(); });
   $('#s-next').addEventListener('click', () => { SC.mese = new Date(SC.mese.getFullYear(), SC.mese.getMonth() + 1, 1); SC.open = false; renderScad(); });
 }
+function bindFold() {
+  $$('.fold').forEach((c) => {
+    c.classList.toggle('closed', c.dataset.open !== '1');
+    const h = c.querySelector('.card-h'); h.setAttribute('role', 'button'); h.tabIndex = 0;
+    const t = () => c.classList.toggle('closed');
+    h.addEventListener('click', t); h.addEventListener('keydown', (e) => { if (e.key === 'Enter') t(); });
+  });
+}
 function bindUI() {
+  bindFold();
   $$('#mode button').forEach((b) => b.addEventListener('click', () => {
     $$('#mode button').forEach((x) => x.classList.toggle('on', x === b)); S.mode = b.dataset.mode; render();
   }));
@@ -522,7 +558,7 @@ function bindLogin() {
 
 async function start() {
   const { data: { session } } = await sb.auth.getSession();
-  $('#splash').hidden = true;
+  { const sp = $('#splash'); sp.classList.add('out'); setTimeout(() => { sp.hidden = true; }, 450); }
   if (!session) { $('#login').hidden = false; $('#app').hidden = true; return; }
   const { data: ok } = await sb.from('utenti_autorizzati').select('email').limit(1);
   if (!ok || !ok.length) {
