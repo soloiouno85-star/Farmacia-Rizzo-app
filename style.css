@@ -80,7 +80,7 @@ h3.small{font-size:11px;letter-spacing:.08em;font-weight:700;margin:16px 0 4px}
 .view-btn svg{width:20px;height:20px;padding:4px 14px;box-sizing:content-box;border-radius:999px;transition:background .2s}
 .view-btn.on{color:var(--brand-ink)}
 .view-btn.on svg{background:var(--brand-soft)}
-@media (min-width:760px){
+@media (min-width:1024px){
   .views{position:sticky;top:calc(61px + env(safe-area-inset-top));bottom:auto;left:auto;right:auto;display:flex;gap:4px;width:max-content;margin:4px 0 18px;padding:5px;
     border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-sm);background:var(--card)}
   .view-btn{flex-direction:row;gap:8px;font-size:14px;padding:9px 16px;border-radius:10px}
@@ -352,10 +352,39 @@ section.in-r>*:nth-child(n+6),section.in-l>*:nth-child(n+6){animation-delay:.2s}
 @media (prefers-reduced-motion: reduce){.plist .pitem,.tbl tr{animation:none!important}}
 
 /* 6 schede in basso */
-@media (max-width:759px){
+@media (max-width:599px){
   .view-btn{font-size:10px;letter-spacing:-.01em}
   .view-btn svg{padding:4px 9px}
 }
 .be{cursor:default}
 .u-pos{color:var(--up)}.u-neg{color:var(--down)}
 .tbl td.u-pos,.tbl td.u-neg{font-weight:700}
+
+/* ---------- SCHERMO LARGO (Galaxy Z Fold aperto, tablet): due colonne ---------- */
+@media (min-width:600px){
+  .app{padding-left:24px;padding-right:24px}
+  .topbar{margin:0 -24px;padding-left:24px;padding-right:24px}
+  .app > section:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+  .app > section > *{min-width:0;margin-bottom:0!important}
+  .app > section > .controls,.app > section > .hero,.app > section > .kpis,.app > section > .grid2,
+  .app > section > .card:has(.chart-box),.app > section > .card:has(.tbl-wrap),.app > section > .card:has(.riep-grid){grid-column:1/-1}
+  .app > section > .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .hero-v{font-size:clamp(44px,7vw,60px)}
+  .chart-box{height:270px}.chart-box.tall{height:330px}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .card{padding:18px;border-radius:20px}
+  #view-stat .controls,#view-utile .controls{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 16px}
+  #view-stat .controls .cmp{grid-column:1/-1}
+  #goal{grid-column:1/-1}
+  .tbl{font-size:14.5px}
+}
+/* schermo molto largo ma quasi quadrato (Fold aperto in verticale/orizzontale): tre colonne solo oltre 1000px */
+@media (min-width:1000px){
+  .app > section:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Fold aperto: barra in basso più grande */
+@media (min-width:600px) and (max-width:1023px){
+  .view-btn{font-size:13px}
+  .view-btn svg{width:26px;height:26px}
+}
